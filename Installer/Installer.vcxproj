@@ -96,10 +96,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="installer.cpp" />
+    <ClCompile Include="..\Rave\core\inflate.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
     <ClInclude Include="..\Rave\version.hpp" />
+    <ClInclude Include="..\Rave\core\inflate.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="installer.rc" />
@@ -108,6 +110,9 @@
     <Manifest Include="installer.manifest" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CompressPayload" BeforeTargets="ResourceCompile">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$in='$(SolutionDir)out\$(Configuration)\Rave.exe'; $out='$(SolutionDir)out\$(Configuration)\Rave.exe.rvd'; $raw=[IO.File]::ReadAllBytes($in); $ms=New-Object IO.MemoryStream; $ms.Write([byte[]](0x52,0x56,0x44,0x31),0,4); $ms.Write([BitConverter]::GetBytes([uint32]$raw.Length),0,4); $ds=New-Object IO.Compression.DeflateStream($ms,[IO.Compression.CompressionLevel]::Optimal,$true); $ds.Write($raw,0,$raw.Length); $ds.Close(); [IO.File]::WriteAllBytes($out,$ms.ToArray()); $ms.Close()&quot;" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

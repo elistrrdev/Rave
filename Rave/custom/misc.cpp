@@ -11,14 +11,14 @@ auto SetStyle() noexcept -> void {
     style.WindowBorderSize = 0.f;
     style.ScrollbarSize = 0.f;
     style.WindowPadding = { 0.f, 0.f };
-	style.WindowShadowSize = 0.f;
+    style.WindowShadowSize = 0.f;
     style.Colors[ImGuiCol_ChildBg] = colors::Transparent;
     style.Colors[ImGuiCol_ModalWindowDimBg] = RGBA(0, 0, 0, 140);
     style.Colors[ImGuiCol_PopupBg] = RGBA(16, 18, 18, 250);
     style.Colors[ImGuiCol_Border] = colors::withAlpha(colors::Main, 40 / 255.f);
     style.Colors[ImGuiCol_TextSelectedBg] = colors::withAlpha(colors::Main, 90 / 255.f);
-    style.PopupRounding = 10.f;
-    style.PopupBorderSize = 1.f;
+    style.PopupRounding = dpi::S(10.f);
+    style.PopupBorderSize = std::max(1.f, dpi::S(1.f));
 }
 
 auto SmoothResize(RECT winRect) noexcept -> void {
@@ -49,14 +49,14 @@ auto ApplyCornerRegion(HWND hwnd) noexcept -> void {
     lastW = w;
     lastH = h;
 
-    HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, 16, 16);
+    int r = (int)dpi::S(16.f);
+    HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r);
     if (region && !SetWindowRgn(hwnd, region, TRUE))
         DeleteObject(region);
 }
 
 auto MoveWindow(HWND g_hwnd) noexcept -> void {
     RECT rc, winRect;
-    ImGuiIO& io = GetIO();
 
     GetWindowRect(g_hwnd, &rc);
     MoveWindow(g_hwnd, rc.left + (int)ImGui::GetWindowPos().x, rc.top + (int)ImGui::GetWindowPos().y, (int)(window::dx::size.x), (int)(window::dx::size.y), TRUE);
@@ -72,7 +72,7 @@ static auto getMaxSize(std::vector<std::string> arr, std::vector<ImFont*> fonts)
 {
     _V2 size;
 
-    for (int i = 0; i < arr.size(); ++i)
+    for (size_t i = 0; i < arr.size(); ++i)
     {
         if (!fonts.empty()) PushFont(fonts[i]);
 
@@ -82,7 +82,7 @@ static auto getMaxSize(std::vector<std::string> arr, std::vector<ImFont*> fonts)
 
         size.x = std::max({ size.x, current.x });
         size.y += current.y;
-        
+
         if (!fonts.empty()) PopFont();
     }
     return size;
@@ -129,7 +129,7 @@ auto misc::child(const std::string& ID, _V2 size) noexcept -> void
         pos,
         pos + size,
         _CO(bg),
-        10
+        dpi::S(10.f)
     );
 
     SetNextWindowPos(pos);
@@ -156,7 +156,7 @@ auto misc::renderMulticolorText(std::vector<std::string> texts, std::vector<ImFo
 
     size.y = getMaxSize(texts, fonts).y;
 
-    for (int i = 0; i < texts.size(); ++i)
+    for (size_t i = 0; i < texts.size(); ++i)
     {
         _V2 current = _C(texts[i].c_str());
         size.x += current.x;
@@ -174,19 +174,18 @@ auto misc::renderMulticolorText(std::vector<std::string> texts, std::vector<ImFo
     ItemAdd({ pos, pos + size }, 0);
 }
 
-
 auto misc::begin(const std::string& name) noexcept -> void {
     SetNextWindowPos({ 0, 0 }, ImGuiCond_Appearing);
 
-    SetNextWindowSize((window::ui::size));
+    SetNextWindowSize(window::ui::size);
     ImGui::Begin(name.c_str(), 0, WindowFlags);
     ImGuiWindow* window = GetCurrentWindow();
-    
-    draw::rect({ 0, 0 }, (window::ui::size), colors::Bg, (window::ui::rounding));
+
+    draw::rect({ 0, 0 }, window::ui::size, colors::Bg, window::ui::rounding);
 
     static const std::string brand = RAVE_NAME " ";
     static const std::string version = "V" RAVE_VERSION_STR;
-    SetCursorPos({ window->Size.x - 20 - _C((brand + version).c_str()).x, window->Size.y - 30 });
+    SetCursorPos({ window->Size.x - dpi::S(20) - _C((brand + version).c_str()).x, window->Size.y - dpi::S(30) });
     misc::renderMulticolorText({ brand, version }, { f.montM[0], f.montS[0] }, { colors::Lwhite, colors::Main });
 
     SetStyle();

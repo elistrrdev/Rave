@@ -14,6 +14,7 @@
 #include <iomanip>
 #include <string>
 #include <ctime>
+#include <cmath>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -36,10 +37,30 @@ using namespace ImGui;
 #define EFONT(PDATA, FSIZE, CFG) \
     (io.Fonts->AddFontFromMemoryTTF(PDATA, sizeof(PDATA), FSIZE, &CFG))
 
+namespace dpi
+{
+    inline float scale = 1.f;
+    inline bool dirty = false;
+
+    inline float S(float v) { return std::round(v * scale); }
+    inline _V2 SV(float x, float y) { return { S(x), S(y) }; }
+
+    inline void update(UINT value)
+    {
+        float next = std::clamp(value / 96.f, 1.f, 4.f);
+        if (std::fabs(next - scale) > 0.001f)
+        {
+            scale = next;
+            dirty = true;
+        }
+    }
+}
+
 namespace window
 {
     namespace ui
     {
+        inline const _V2 base = { 660, 500 };
         inline _V2 size = { 660, 500 };
         inline float rounding = 2.f;
     }
@@ -56,6 +77,8 @@ namespace ui
     void BeforeLoop(ID3D11Device* dvc);
     void Render();
     void RequestClose();
+    void OpenSettings();
+    void OnDpiChanged();
 }
 
 namespace caret
@@ -103,15 +126,18 @@ struct Fonts {
 
 inline auto Fonts::RenderFonts() noexcept -> void {
     ImGuiIO& io = GetIO();
+    io.Fonts->Clear();
     ImFontConfig cfg;
     cfg.FontDataOwnedByAtlas = false;
     cfg.FontBuilderFlags = ImGuiFreeTypeBuilderFlags_ForceAutoHint | ImGuiFreeTypeBuilderFlags_LightHinting | ImGuiFreeTypeBuilderFlags_LoadColor;
 
-    for (int i = 0; i < f.montSSizes.size(); i++)
-        f.montS[i] = EFONT(__MontS, (f.montSSizes[i]) + 4, cfg);
+    for (size_t i = 0; i < f.montSSizes.size(); i++)
+        f.montS[i] = EFONT(__MontS, std::round((f.montSSizes[i] + 4.f) * dpi::scale), cfg);
 
-    for (int i = 0; i < f.montMSizes.size(); i++)
-        f.montM[i] = EFONT(__MontM, (f.montMSizes[i]) + 3, cfg);
+    for (size_t i = 0; i < f.montMSizes.size(); i++)
+        f.montM[i] = EFONT(__MontM, std::round((f.montMSizes[i] + 3.f) * dpi::scale), cfg);
+
+    io.FontDefault = f.montM[0];
 }
 
 namespace images {

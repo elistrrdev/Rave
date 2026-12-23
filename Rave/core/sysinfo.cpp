@@ -2,9 +2,7 @@
 #include "system.hpp"
 #include <windows.h>
 #include <dxgi.h>
-#include <bcrypt.h>
 #include <wrl/client.h>
-#include <algorithm>
 #include <cstdio>
 #include <mutex>
 #include <vector>
@@ -145,66 +143,6 @@ namespace
             text += " (" + std::to_string(monitors) + " monitors)";
         return text;
     }
-
-    std::string smbiosUuid()
-    {
-        UINT size = GetSystemFirmwareTable('RSMB', 0, nullptr, 0);
-        if (size < 8)
-            return {};
-        std::vector<unsigned char> buf(size);
-        if (GetSystemFirmwareTable('RSMB', 0, buf.data(), size) != size)
-            return {};
-
-        DWORD length = *(DWORD*)(buf.data() + 4);
-        const unsigned char* p = buf.data() + 8;
-        const unsigned char* end = p + std::min<size_t>(length, size - 8);
-        while (p + 4 <= end)
-        {
-            unsigned char type = p[0];
-            unsigned char len = p[1];
-            if (len < 4 || p + len > end)
-                break;
-            if (type == 1 && len >= 0x19)
-            {
-                static const char* hex = "0123456789abcdef";
-                std::string out;
-                for (int i = 0; i < 16; ++i)
-                {
-                    out += hex[p[8 + i] >> 4];
-                    out += hex[p[8 + i] & 15];
-                }
-                return out;
-            }
-            if (type == 127)
-                break;
-            const unsigned char* next = p + len;
-            while (next + 1 < end && (next[0] != 0 || next[1] != 0))
-                ++next;
-            p = next + 2;
-        }
-        return {};
-    }
-
-    std::string hardwareId(const std::string& cpu)
-    {
-        std::string source = "rave-hwid|" + sys::narrow(readRegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", L"MachineGuid")) +
-            "|" + smbiosUuid() + "|" + cpu;
-
-        unsigned char digest[32]{};
-        if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, (PUCHAR)source.data(), (ULONG)source.size(), digest, sizeof(digest)) != 0)
-            return "Unknown";
-
-        static const char* hex = "0123456789ABCDEF";
-        std::string out;
-        for (int i = 0; i < 16; ++i)
-        {
-            if (i && i % 4 == 0)
-                out += '-';
-            out += hex[digest[i] >> 4];
-            out += hex[digest[i] & 15];
-        }
-        return out;
-    }
 }
 
 const sysinfo::Specs& sysinfo::get()
@@ -217,7 +155,6 @@ const sysinfo::Specs& sysinfo::get()
         specs.gpu = gpuText();
         specs.ram = ramText();
         specs.display = displayText();
-        specs.hwid = hardwareId(cpu);
     });
     return specs;
 }

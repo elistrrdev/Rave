@@ -6,9 +6,9 @@ IDI_RAVE ICON "../assets/logo-bg.ico"
 IDI_LOGO ICON "../assets/logo.ico"
 
 #ifdef _DEBUG
-IDR_PAYLOAD RCDATA "../out/Debug/Rave.exe"
+IDR_PAYLOAD RCDATA "../out/Debug/Rave.exe.rvd"
 #else
-IDR_PAYLOAD RCDATA "../out/Release/Rave.exe"
+IDR_PAYLOAD RCDATA "../out/Release/Rave.exe.rvd"
 #endif
 IDR_LICENSE RCDATA "../LICENSE"
 

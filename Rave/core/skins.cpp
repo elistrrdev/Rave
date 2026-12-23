@@ -1,4 +1,5 @@
 #include "skins.hpp"
+#include "inflate.hpp"
 #include "json.hpp"
 #include "mesh.hpp"
 #include "net.hpp"
@@ -24,6 +25,8 @@ namespace
     const unsigned kPreviewW = 432, kPreviewH = 264;
     const unsigned kThumbSide = 64;
     const int kSig = 16;
+    const size_t kMaxMeshUnpacked = 64u << 20;
+    const char* kAllowedPrefix = "https://raw.githubusercontent.com/elistrrdev/Rave/main/";
 
     struct Theme
     {
@@ -43,18 +46,22 @@ namespace
         { "Rainbow", 0, 0, true },
     };
 
-    struct FileSkin
+    struct RemoteSkin
     {
         std::string target;
         std::string name;
-        int res = 0;
-        int meshRes = 0;
+        std::string url;
+        uint64_t size = 0;
+        std::string sha256;
+        std::string meshUrl;
+        uint64_t meshSize = 0;
+        std::string meshSha256;
         std::string source;
     };
 
     struct GameData
     {
-        std::vector<FileSkin> files;
+        std::vector<RemoteSkin> files;
     };
 
     struct Record
@@ -84,6 +91,9 @@ namespace
     std::mutex localLock;
     std::map<std::string, std::vector<std::wstring>> localFiles;
 
+    std::mutex dlLock;
+    std::set<std::string> downloadingKeys;
+
     std::timed_mutex applyLock;
     std::mutex wakeLock;
     std::condition_variable wake;
@@ -97,7 +107,7 @@ namespace
     std::condition_variable artWake;
     std::deque<std::string> artQueue;
     std::map<std::string, std::pair<skins::Art, img::Rgba>> artDone;
-    std::map<int, mesh::Mesh> meshes;
+    std::map<std::string, mesh::Mesh> meshes;
 
     void log(const std::string& text, skins::Level level)
     {
@@ -109,6 +119,21 @@ namespace
     {
         std::lock_guard<std::mutex> guard(stateLock);
         statusText = text;
+    }
+
+    bool unpackRvd(std::string& data)
+    {
+        if (data.size() < 8 || memcmp(data.data(), "RVD1", 4) != 0)
+            return true;
+        uint32_t rawSize = 0;
+        memcpy(&rawSize, data.data() + 4, 4);
+        if (rawSize == 0 || rawSize > kMaxMeshUnpacked)
+            return false;
+        std::string out(rawSize, '\0');
+        if (!inflate::raw((const uint8_t*)data.data() + 8, data.size() - 8, (uint8_t*)out.data(), rawSize))
+            return false;
+        data.swap(out);
+        return true;
     }
 
     bool resource(int id, std::string& out)
@@ -188,6 +213,85 @@ namespace
             if (c < 32 || wcschr(L"<>:\"/\\|?*", c))
                 c = L'-';
         return w;
+    }
+
+    bool validHex64(const std::string& s)
+    {
+        if (s.size() != 64)
+            return false;
+        for (char c : s)
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                return false;
+        return true;
+    }
+
+    std::string lowerStr(std::string s)
+    {
+        for (char& c : s)
+            c = (char)tolower((unsigned char)c);
+        return s;
+    }
+
+    bool allowedSkinUrl(const std::string& url)
+    {
+        return url.rfind(kAllowedPrefix, 0) == 0 && url.find("..") == std::string::npos;
+    }
+
+    std::wstring cachePngPath(const std::string& sha)
+    {
+        return downloadsDir() + L"\\skin-" + sys::widen(sha) + L".png";
+    }
+
+    std::wstring cacheMeshPath(const std::string& sha)
+    {
+        return downloadsDir() + L"\\mesh-" + sys::widen(sha) + L".mesh";
+    }
+
+    bool verifyBytes(const std::string& data, uint64_t expectedSize, const std::string& expectedSha)
+    {
+        if (expectedSize > 0 && data.size() != expectedSize)
+            return false;
+        if (!expectedSha.empty() && sys::sha256Hex(data.data(), data.size()) != expectedSha)
+            return false;
+        return true;
+    }
+
+    bool readVerified(const std::wstring& path, uint64_t expectedSize, const std::string& expectedSha, std::string& out)
+    {
+        if (!readFile(path, out, 32u << 20))
+            return false;
+        if (!verifyBytes(out, expectedSize, expectedSha))
+        {
+            out.clear();
+            DeleteFileW(path.c_str());
+            return false;
+        }
+        return true;
+    }
+
+    bool fetchVerified(const std::string& url, uint64_t expectedSize, const std::string& expectedSha, const std::wstring& dest, std::string& out, std::string& error)
+    {
+        if (readVerified(dest, expectedSize, expectedSha, out))
+            return true;
+        if (!allowedSkinUrl(url))
+        {
+            error = "invalid skin URL";
+            return false;
+        }
+        net::Response r;
+        if (!net::get(sys::widen(url), r, nullptr, L"", 30000) || !r.ok())
+        {
+            error = r.status ? "download failed (HTTP " + std::to_string(r.status) + ")" : "download failed";
+            return false;
+        }
+        if (!verifyBytes(r.body, expectedSize, expectedSha))
+        {
+            error = "integrity check failed";
+            return false;
+        }
+        writeFile(dest, r.body);
+        out = std::move(r.body);
+        return true;
     }
 
     std::wstring targetFolder(const skins::Game& g, const skins::Target& t)
@@ -362,36 +466,23 @@ namespace
                 target.ktx2 = t["format"].str() == "ktx2";
                 target.meshRes = (int)t["mesh"].number;
                 target.textureRes = (int)t["texture"].number;
-                target.paint = t["paint"].type == json::Value::Type::Bool && t["paint"].boolean;
-                target.baseMeshRes = (int)t["baseMesh"].number;
-                target.baseTextureRes = (int)t["baseTexture"].number;
-                for (const json::Value& h : t["hidden"].items)
-                {
-                    skins::HiddenPart part;
-                    part.id = h["id"].str();
-                    part.verts = h["verts"].str();
-                    for (size_t k = 0; k < 3 && k < h["size"].items.size(); ++k)
-                        part.size[k] = (float)h["size"][k].number;
-                    if (part.id.empty())
-                        continue;
-                    for (const json::Value& p : h["prints"].items)
-                        if (p.isString())
-                            seeds[part.id].insert(p.str());
-                    target.hidden.push_back(part);
-                }
-                bool paintable = target.paint && !target.meshes.empty() && target.baseMeshRes && target.baseTextureRes;
-                if (!target.id.empty() && (!target.textures.empty() || paintable))
+                if (!target.id.empty() && !target.textures.empty())
                     game.targets.push_back(target);
             }
             for (const json::Value& s : g["skins"].items)
             {
-                FileSkin f;
+                RemoteSkin f;
                 f.target = s["target"].str();
                 f.name = s["name"].str();
-                f.res = (int)s["res"].number;
-                f.meshRes = (int)s["meshRes"].number;
+                f.url = s["url"].str();
+                f.size = (uint64_t)(s["size"].number > 0 ? s["size"].number : 0);
+                f.sha256 = lowerStr(s["sha256"].str());
+                f.meshUrl = s["meshUrl"].str();
+                f.meshSize = (uint64_t)(s["meshSize"].number > 0 ? s["meshSize"].number : 0);
+                f.meshSha256 = lowerStr(s["meshSha256"].str());
                 f.source = s["source"].str();
-                if (!f.target.empty() && !f.name.empty() && f.res > 0)
+                if (!f.target.empty() && !f.name.empty() && !f.url.empty() && validHex64(f.sha256) &&
+                    (f.meshUrl.empty() || validHex64(f.meshSha256)))
                     data.files.push_back(f);
             }
             if (!game.id.empty() && !game.targets.empty())
@@ -469,7 +560,7 @@ namespace
                 ", \"skin\": " + json::quote(r.skin) + ", \"hash\": " + std::to_string(r.hash) + " }";
             first = false;
         }
-        out += first ? "]\n}\n" : "\n    ]\n}\n";
+        out += first ? "]\n}" : "\n    ]\n}";
         writeFile(statePath(), out);
     }
 
@@ -702,32 +793,50 @@ namespace
         size_t target;
         std::string skin;
         bool mesh = false;
-        bool hide = false;
     };
 
-    img::Rgba skinImage(size_t game, size_t target, const std::string& key);
-
-    const skins::HiddenPart* hiddenPart(const Want& want, const std::string& id)
+    const RemoteSkin* remoteSkin(size_t game, size_t target, const std::string& key)
     {
-        for (const skins::HiddenPart& h : catalog[want.game].targets[want.target].hidden)
-            if (h.id == id)
-                return &h;
+        if (game >= extra.size() || target >= catalog[game].targets.size() || key.rfind("remote:", 0) != 0)
+            return nullptr;
+        std::string sha = key.substr(7);
+        const std::string& id = catalog[game].targets[target].id;
+        for (const RemoteSkin& f : extra[game].files)
+            if (f.target == id && f.sha256 == sha)
+                return &f;
         return nullptr;
     }
 
-    const FileSkin* fileSkin(size_t game, size_t target, const std::string& key)
+    bool cachedRemote(const RemoteSkin& f)
     {
-        if (game >= extra.size() || target >= catalog[game].targets.size())
-            return nullptr;
-        const std::string& id = catalog[game].targets[target].id;
-        for (const FileSkin& f : extra[game].files)
+        DWORD a = GetFileAttributesW(cachePngPath(f.sha256).c_str());
+        if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY))
+            return false;
+        if (!f.meshUrl.empty())
         {
-            if (f.target != id)
-                continue;
-            if (f.res > 0 && key == "res:" + std::to_string(f.res))
-                return &f;
+            DWORD b = GetFileAttributesW(cacheMeshPath(f.meshSha256).c_str());
+            if (b == INVALID_FILE_ATTRIBUTES || (b & FILE_ATTRIBUTE_DIRECTORY))
+                return false;
         }
-        return nullptr;
+        return true;
+    }
+
+    void clearArtFor(size_t game, size_t target, const std::string& key)
+    {
+        std::string suffix = "|" + std::to_string(game) + "|" + std::to_string(target) + "|" + key;
+        std::lock_guard<std::mutex> lk(artLock);
+        artDone.erase("p" + suffix);
+        artDone.erase("t" + suffix);
+    }
+
+    bool ensureRemote(const RemoteSkin& f, std::string& error)
+    {
+        std::string dummy;
+        if (!fetchVerified(f.url, f.size, f.sha256, cachePngPath(f.sha256), dummy, error))
+            return false;
+        if (!f.meshUrl.empty() && !fetchVerified(f.meshUrl, f.meshSize, f.meshSha256, cacheMeshPath(f.meshSha256), dummy, error))
+            return false;
+        return true;
     }
 
     std::string unhex(const std::string& hex)
@@ -748,12 +857,6 @@ namespace
                 if (verts.size() >= 24)
                     for (const std::string& m : t.meshes)
                         patterns.push_back({ m, verts });
-                for (const skins::HiddenPart& h : t.hidden)
-                {
-                    std::string part = unhex(h.verts);
-                    if (part.size() >= 24)
-                        patterns.push_back({ h.id, part });
-                }
             }
         std::map<std::string, std::vector<size_t>> out;
         if (patterns.empty())
@@ -784,8 +887,16 @@ namespace
     bool skinBytes(const Want& want, std::string& out)
     {
         const std::string& key = want.skin;
-        if (key.rfind("res:", 0) == 0)
-            return resource(atoi(key.c_str() + 4), out);
+        if (key.rfind("remote:", 0) == 0)
+        {
+            const RemoteSkin* f = remoteSkin(want.game, want.target, key);
+            if (!f)
+                return false;
+            if (readVerified(cachePngPath(f->sha256), f->size, f->sha256, out))
+                return true;
+            std::string error;
+            return fetchVerified(f->url, f->size, f->sha256, cachePngPath(f->sha256), out, error);
+        }
         if (key.rfind("local:", 0) == 0)
         {
             const skins::Game& g = catalog[want.game];
@@ -794,15 +905,19 @@ namespace
         return false;
     }
 
-    bool paintedMesh(const Want& want, std::string& out)
+    bool skinMeshBytes(const RemoteSkin& f, std::string& out, bool allowDownload)
     {
-        const skins::Target& t = catalog[want.game].targets[want.target];
-        const FileSkin* f = fileSkin(want.game, want.target, want.skin);
-        std::string model;
-        if (!resource(f && f->meshRes > 0 ? f->meshRes : t.baseMeshRes, model))
+        if (f.meshUrl.empty())
             return false;
-        img::Rgba texture = skinImage(want.game, want.target, want.skin);
-        return !texture.empty() && mesh::paint(model, texture, out);
+        if (!readVerified(cacheMeshPath(f.meshSha256), f.meshSize, f.meshSha256, out))
+        {
+            if (!allowDownload)
+                return false;
+            std::string error;
+            if (!fetchVerified(f.meshUrl, f.meshSize, f.meshSha256, cacheMeshPath(f.meshSha256), out, error))
+                return false;
+        }
+        return unpackRvd(out);
     }
 
     std::wstring backupPath(const std::string& entry)
@@ -828,13 +943,10 @@ namespace
                     const skins::Target& target = catalog[g].targets[t];
                     for (const std::string& tex : target.textures)
                         wanted[tex] = { g, t, it->second, false };
-                    const FileSkin* f = fileSkin(g, t, it->second);
-                    if (target.paint || (f && f->meshRes > 0))
+                    const RemoteSkin* f = remoteSkin(g, t, it->second);
+                    if (f && !f->meshUrl.empty())
                         for (const std::string& m : target.meshes)
                             wanted[m] = { g, t, it->second, true };
-                    if (target.paint)
-                        for (const skins::HiddenPart& h : target.hidden)
-                            wanted[h.id] = { g, t, it->second, true, true };
                 }
             recs = records;
             knownNow = known;
@@ -1052,27 +1164,16 @@ namespace
             std::string shared;
             if (!theme)
             {
-                const skins::HiddenPart* part = want.hide ? hiddenPart(want, tex) : nullptr;
-                std::string cacheKey = slotKey(want.game, want.target) + "|" + key + (part ? "|hide|" + part->id : want.mesh ? "|mesh" : ktx2 ? "|ktx2" : "|png");
+                std::string cacheKey = slotKey(want.game, want.target) + "|" + key + (want.mesh ? "|mesh" : ktx2 ? "|ktx2" : "|png");
                 auto fc = fileCache.find(cacheKey);
                 if (fc == fileCache.end())
                 {
                     std::string bytes;
-                    if (want.hide)
+                    if (want.mesh)
                     {
-                        if (part)
-                            bytes = mesh::hidden(part->size);
-                    }
-                    else if (want.mesh && catalog[want.game].targets[want.target].paint)
-                    {
-                        if (!paintedMesh(want, bytes))
-                            bytes.clear();
-                    }
-                    else if (want.mesh)
-                    {
-                        const FileSkin* f = fileSkin(want.game, want.target, key);
+                        const RemoteSkin* f = remoteSkin(want.game, want.target, key);
                         mesh::Mesh check;
-                        if (!f || !resource(f->meshRes, bytes) || !mesh::parseRbx(bytes, check))
+                        if (!f || !skinMeshBytes(*f, bytes, true) || !mesh::parseRbx(bytes, check))
                             bytes.clear();
                     }
                     else
@@ -1226,7 +1327,7 @@ namespace
         }
     }
 
-    img::Rgba skinImage(size_t game, size_t target, const std::string& key)
+    img::Rgba skinImage(size_t game, size_t target, const std::string& key, bool allowDownload)
     {
         const skins::Game& g = catalog[game];
         const skins::Target& t = g.targets[target];
@@ -1234,8 +1335,7 @@ namespace
         if (key.empty() || key.rfind("theme:", 0) == 0)
         {
             std::string png;
-            int textureRes = t.paint && !key.empty() ? t.baseTextureRes : t.textureRes;
-            if (textureRes && resource(textureRes, png))
+            if (t.textureRes && resource(t.textureRes, png))
                 img::decodePng(png.data(), png.size(), base);
             if (base.empty() && !t.textures.empty())
                 thumbnail(t.textures[0], base);
@@ -1243,6 +1343,23 @@ namespace
                 return base;
             const Theme* theme = themeByName(key.substr(6));
             return theme ? recolor(base, *theme) : img::Rgba{};
+        }
+        if (key.rfind("remote:", 0) == 0)
+        {
+            const RemoteSkin* f = remoteSkin(game, target, key);
+            if (!f)
+                return base;
+            std::string bytes;
+            if (!readVerified(cachePngPath(f->sha256), f->size, f->sha256, bytes))
+            {
+                if (!allowDownload)
+                    return base;
+                std::string error;
+                if (!fetchVerified(f->url, f->size, f->sha256, cachePngPath(f->sha256), bytes, error))
+                    return base;
+            }
+            img::decodePng(bytes.data(), bytes.size(), base);
+            return base;
         }
         std::string bytes;
         Want want{ game, target, key, false };
@@ -1272,23 +1389,39 @@ namespace
             img::Rgba out;
             if (validGame(game, target))
             {
-                img::Rgba image = skinImage(game, target, key);
+                img::Rgba image = skinImage(game, target, key, false);
                 if (!image.empty())
                 {
                     const skins::Target& t = catalog[game].targets[target];
-                    const FileSkin* f = fileSkin(game, target, key);
-                    int meshId = f && f->meshRes > 0 ? f->meshRes : (t.paint && !key.empty() ? t.baseMeshRes : t.meshRes);
+                    const RemoteSkin* f = remoteSkin(game, target, key);
                     const mesh::Mesh* model = nullptr;
-                    if (meshId)
+                    if (f && !f->meshUrl.empty())
                     {
-                        auto m = meshes.find(meshId);
+                        std::string mkey = "m:" + f->meshSha256;
+                        auto m = meshes.find(mkey);
                         if (m == meshes.end())
                         {
                             mesh::Mesh parsed;
                             std::string data;
-                            if (resource(meshId, data))
+                            if (skinMeshBytes(*f, data, false))
                                 mesh::parse(data, parsed);
-                            m = meshes.emplace(meshId, std::move(parsed)).first;
+                            if (!parsed.empty())
+                                m = meshes.emplace(mkey, std::move(parsed)).first;
+                        }
+                        if (m != meshes.end() && !m->second.empty())
+                            model = &m->second;
+                    }
+                    else if (t.meshRes)
+                    {
+                        std::string mkey = "r:" + std::to_string(t.meshRes);
+                        auto m = meshes.find(mkey);
+                        if (m == meshes.end())
+                        {
+                            mesh::Mesh parsed;
+                            std::string data;
+                            if (resource(t.meshRes, data) && unpackRvd(data))
+                                mesh::parse(data, parsed);
+                            m = meshes.emplace(mkey, std::move(parsed)).first;
                         }
                         if (!m->second.empty())
                             model = &m->second;
@@ -1332,20 +1465,6 @@ namespace
 void skins::init(Logger l)
 {
     logger = std::move(l);
-    {
-        WIN32_FIND_DATAW fd;
-        std::wstring dir = downloadsDir();
-        HANDLE h = FindFirstFileW((dir + L"\\*.png").c_str(), &fd);
-        if (h != INVALID_HANDLE_VALUE)
-        {
-            do
-            {
-                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && _wcsnicmp(fd.cFileName, L"thumb-", 6) != 0)
-                    DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
-            } while (FindNextFileW(h, &fd));
-            FindClose(h);
-        }
-    }
     loadCatalog();
     {
         std::lock_guard<std::mutex> guard(stateLock);
@@ -1370,12 +1489,12 @@ std::vector<skins::Skin> skins::list(size_t game, size_t target)
     const Game& g = catalog[game];
     const Target& t = g.targets[target];
     out.push_back({ "", "Original", g.name + " original", Kind::Original });
-    for (const FileSkin& f : extra[game].files)
+    for (const RemoteSkin& f : extra[game].files)
     {
         if (f.target != t.id)
             continue;
         std::string source = f.source.empty() ? g.source : f.source;
-        out.push_back({ "res:" + std::to_string(f.res), f.name, source, Kind::Embedded, f.meshRes > 0 });
+        out.push_back({ "remote:" + f.sha256, f.name, source, Kind::Remote, !f.meshUrl.empty() });
     }
     if (g.themes)
         for (const Theme& th : kThemes)
@@ -1401,10 +1520,76 @@ std::string skins::selected(size_t game, size_t target)
     return it == chosen.end() ? std::string() : it->second;
 }
 
+bool skins::isDownloaded(size_t game, size_t target, const std::string& key)
+{
+    if (key.rfind("remote:", 0) != 0)
+        return true;
+    const RemoteSkin* f = remoteSkin(game, target, key);
+    return f && cachedRemote(*f);
+}
+
+bool skins::isDownloading(size_t game, size_t target, const std::string& key)
+{
+    if (key.rfind("remote:", 0) != 0)
+        return false;
+    std::lock_guard<std::mutex> lk(dlLock);
+    return downloadingKeys.count(key) > 0;
+}
+
 void skins::select(size_t game, size_t target, const std::string& key)
 {
     if (!validGame(game, target))
         return;
+
+    const Target& t = catalog[game].targets[target];
+    std::string label = "Original";
+    for (const Skin& s : list(game, target))
+        if (s.key == key)
+            label = s.name;
+
+    const RemoteSkin* f = remoteSkin(game, target, key);
+    if (f && !cachedRemote(*f))
+    {
+        {
+            std::lock_guard<std::mutex> lk(dlLock);
+            if (downloadingKeys.count(key))
+                return;
+            downloadingKeys.insert(key);
+        }
+        RemoteSkin copy = *f;
+        std::string gName = catalog[game].name;
+        std::string tName = t.name;
+        setStatus("Downloading " + label + "...");
+        log("Downloading " + label + "...", Level::Info);
+        std::thread([game, target, key, copy, label, gName, tName] {
+            CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            std::string error;
+            bool ok = ensureRemote(copy, error);
+            {
+                std::lock_guard<std::mutex> lk(dlLock);
+                downloadingKeys.erase(key);
+            }
+            if (ok)
+            {
+                clearArtFor(game, target, key);
+                {
+                    std::lock_guard<std::mutex> guard(stateLock);
+                    chosen[slotKey(game, target)] = key;
+                    saveState();
+                }
+                log(tName + " (" + gName + ") set to " + label, Level::Success);
+                requestApply();
+            }
+            else
+            {
+                setStatus("Download failed for " + label + ": " + error);
+                log("Could not download " + label + ": " + error, Level::Error);
+            }
+            CoUninitialize();
+        }).detach();
+        return;
+    }
+
     {
         std::lock_guard<std::mutex> guard(stateLock);
         std::string slot = slotKey(game, target);
@@ -1414,11 +1599,6 @@ void skins::select(size_t game, size_t target, const std::string& key)
             chosen[slot] = key;
         saveState();
     }
-    const Target& t = catalog[game].targets[target];
-    std::string label = "Original";
-    for (const Skin& s : list(game, target))
-        if (s.key == key)
-            label = s.name;
     log(t.name + " (" + catalog[game].name + ") set to " + label, Level::Info);
     requestApply();
 }

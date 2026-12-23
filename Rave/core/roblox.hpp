@@ -19,4 +19,6 @@ namespace roblox
     void removeOldVersions(const std::string& keepGuid);
     bool launch(const std::string& guid, const std::wstring& args, std::string& error);
     bool isRunning();
+    uint64_t clearLogsAndDumps(int& filesRemoved);
+    bool removeAllVersions();
 }

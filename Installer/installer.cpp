@@ -15,6 +15,7 @@
 #include <thread>
 #include <vector>
 #include "resource.h"
+#include "../Rave/core/inflate.hpp"
 #include "../Rave/version.hpp"
 
 using Microsoft::WRL::ComPtr;
@@ -107,6 +108,40 @@ namespace
         r.data = LockResource(mem);
         r.size = SizeofResource(instance, res);
         return r;
+    }
+
+    ULONGLONG payloadUnpackedSize(const Resource& payload)
+    {
+        if (payload.data && payload.size >= 8 && memcmp(payload.data, "RVD1", 4) == 0)
+        {
+            DWORD rawSize = 0;
+            memcpy(&rawSize, (const BYTE*)payload.data + 4, 4);
+            if (rawSize > 0 && rawSize <= (128u << 20))
+                return rawSize;
+        }
+        return payload.size;
+    }
+
+    bool unpackPayload(const Resource& payload, std::string& out)
+    {
+        if (!payload.data || payload.size == 0)
+            return false;
+        if (payload.size >= 8 && memcmp(payload.data, "RVD1", 4) == 0)
+        {
+            DWORD rawSize = 0;
+            memcpy(&rawSize, (const BYTE*)payload.data + 4, 4);
+            if (rawSize == 0 || rawSize > (128u << 20))
+                return false;
+            out.resize(rawSize);
+            if (!inflate::raw((const uint8_t*)payload.data + 8, payload.size - 8, (uint8_t*)out.data(), rawSize))
+            {
+                out.clear();
+                return false;
+            }
+            return true;
+        }
+        out.assign((const char*)payload.data, payload.size);
+        return true;
     }
 
     std::wstring knownFolder(REFKNOWNFOLDERID id)
@@ -924,7 +959,7 @@ namespace
     void updateSpace()
     {
         Resource payload = loadResource(IDR_PAYLOAD);
-        spaceRequired = L"Space required: " + formatSize((ULONGLONG)payload.size * 2);
+        spaceRequired = L"Space required: " + formatSize(payloadUnpackedSize(payload) * 2);
 
         wchar_t path[MAX_PATH * 2]{};
         GetWindowTextW(pathEdit, path, MAX_PATH * 2);
@@ -1225,9 +1260,10 @@ namespace
         }
 
         Resource payload = loadResource(IDR_PAYLOAD);
+        std::string exeBytes;
         std::wstring exe = installDir + L"\\Rave.exe";
         step(L"Extract: Rave.exe", 35);
-        if (!payload.data || !writeFile(exe, payload.data, payload.size))
+        if (!unpackPayload(payload, exeBytes) || !writeFile(exe, exeBytes.data(), (DWORD)exeBytes.size()))
         {
             fail(L"Could not write:\r\n" + exe);
             return;
@@ -1273,7 +1309,7 @@ namespace
             regWrite(key, L"QuietUninstallString", L"\"" + uninstaller + L"\"");
             regWrite(key, L"URLInfoAbout", RAVE_PUBLIC_URL);
             regWrite(key, L"HelpLink", RAVE_PUBLIC_URL);
-            regWrite(key, L"EstimatedSize", (DWORD)((payload.size * 2ull) / 1024));
+            regWrite(key, L"EstimatedSize", (DWORD)((exeBytes.size() * 2ull) / 1024));
             regWrite(key, L"NoModify", 1);
             regWrite(key, L"NoRepair", 1);
             RegCloseKey(key);

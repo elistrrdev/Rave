@@ -9,7 +9,6 @@ namespace sysinfo
         std::string gpu;
         std::string ram;
         std::string display;
-        std::string hwid;
     };
 
     const Specs& get();

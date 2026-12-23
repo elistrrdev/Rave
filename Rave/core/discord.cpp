@@ -200,7 +200,9 @@ namespace
         a += ",\"assets\":{";
         if (!info.icon.empty())
             a += "\"large_image\":" + json::quote(info.icon) + ",";
-        a += "\"large_text\":" + json::quote(name) + "}";
+        a += "\"large_text\":" + json::quote(name);
+        a += ",\"small_image\":" + json::quote(kLogo);
+        a += ",\"small_text\":" + json::quote(RAVE_NAME " V" RAVE_VERSION_STR) + "}";
         a += ",\"buttons\":[{\"label\":\"Open the game page\",\"url\":" +
             json::quote("https://www.roblox.com/games/" + std::to_string(s.place)) + "}]";
         a += ",\"instance\":false}";

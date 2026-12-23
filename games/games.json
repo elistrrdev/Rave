@@ -1,404 +1,427 @@
 {
-  "games": [
-    {
-      "id": "prison-life",
-      "name": "Prison Life",
-      "placeId": "155615604",
-      "source": "Prison Life textures, Rave colors",
-      "themes": true,
-      "targets": [
-        {
-          "id": "m4a1",
-          "name": "M4A1",
-          "textures": [
-            "84696601038104"
-          ],
-          "mesh": 211,
-          "texture": 212,
-          "texturePrints": [
-            "1199:2208716238",
-            "915:2704130863"
-          ],
-          "meshes": [
-            "89309227654647"
-          ],
-          "meshPrints": [
-            "100804:626936747"
-          ],
-          "meshVerts": "f2db823fd7516e400000c841f2db823fb5fe89400000c841c3af8f3c395097400000c8412d5a8a3fd19380400000c841"
-        },
-        {
-          "id": "m9",
-          "name": "M9",
-          "textures": [
-            "100649571955287"
-          ],
-          "mesh": 213,
-          "texture": 214,
-          "texturePrints": [
-            "1016:243052547",
-            "730:1265112270"
-          ],
-          "meshes": [
-            "110631186758351"
-          ],
-          "meshPrints": [
-            "39047:3911416360"
-          ],
-          "meshVerts": "750e003f5dc457410000c841a553a13f284a55410000c8417fc6383f35e85d410000c841d869603fa6be51410000c841"
-        },
-        {
-          "id": "remington",
-          "name": "Remington 870",
-          "textures": [
-            "134695297080980"
-          ],
-          "mesh": 215,
-          "texture": 216,
-          "texturePrints": [
-            "1101:2203713616",
-            "838:3849203594"
-          ],
-          "meshes": [
-            "85472077740638"
-          ],
-          "meshPrints": [
-            "40625:3956416242"
-          ],
-          "meshVerts": "d925a5bf59cf72c0daddc5c1c33736bfca16933fffffc7c1c33736bfe73596c0647ac5c1d925a5bf1dd1d23e86aec7c1"
-        },
-        {
-          "id": "ak47",
-          "name": "AK-47",
-          "textures": [
-            "82603222461633"
-          ],
-          "mesh": 223,
-          "texture": 217,
-          "texturePrints": [
-            "1010:1863829474",
-            "737:3117179255"
-          ],
-          "meshes": [
-            "71100855161498"
-          ],
-          "meshPrints": [
-            "62631:239589886"
-          ],
-          "meshVerts": "73cbea3ea5258b400000c8c1399e6b3f7b8bfcbe0000c8c13ac5093fcc659cbf0000c8c1399e6b3f57a975400000c8c1"
-        },
-        {
-          "id": "m700",
-          "name": "M700",
-          "textures": [],
-          "paint": true,
-          "mesh": 228,
-          "texture": 229,
-          "baseMesh": 267,
-          "baseTexture": 268,
-          "meshes": [
-            "863984521"
-          ],
-          "meshPrints": [
-            "5430:4048885664"
-          ],
-          "meshVerts": "43fcbf3f08002d40c078424052fcbf3fe01179409c0d0b4208958a3fd8b75e409c0d0b42f8948a3f006cf23fc0784240",
-          "hidden": [
-            {
-              "id": "m700-barrel",
-              "prints": [
-                "9575:3532971489"
-              ],
-              "size": [
-                2.36,
-                2.0,
-                27.18
-              ],
-              "verts": "dd340dc0b037b3bf7119cdc1b27ec0bf2089cabfc32eccc15046fbbfd08892bfc32eccc11ea2dfbf1038ebbf7119cdc1"
-            },
-            {
-              "id": "m700-scope",
-              "prints": [
-                "19544:3434779295"
-              ],
-              "size": [
-                2.23,
-                7.98,
-                15.93
-              ],
-              "verts": "f2e3423f2c2d86c07c990dc1f2e3423f302d86c082d8d1c0f2e3423ff497afc02b7af6c0f2e3423fccd8b2c00d9de1c0"
-            },
-            {
-              "id": "m700-lenses",
-              "prints": [
-                "726:3481469098"
-              ],
-              "size": [
-                2.06,
-                2.06,
-                14.91
-              ],
-              "verts": "34e9833f007ae4bfe4856e414075e63338e90340e8856e4170f05ab438e903c0e8856e41057ae43f30e9833fe8856e41"
-            }
-          ]
-        },
-        {
-          "id": "mp5",
-          "name": "MP5",
-          "textures": [
-            "74453061964221"
-          ],
-          "mesh": 224,
-          "texture": 218,
-          "texturePrints": [
-            "1182:596206425",
-            "855:1133405943"
-          ],
-          "meshes": [
-            "118007003118471"
-          ],
-          "meshPrints": [
-            "43402:1659125813"
-          ],
-          "meshVerts": "7189e03f3476bd3e9b4d9ebdc7e9e03fb41ed13efc30cc347b47db3f080eadbd5113a134c7e9e03fb41ed13e0a2809bd"
-        },
-        {
-          "id": "revolver",
-          "name": "Revolver",
-          "textures": [
-            "106990054205648"
-          ],
-          "mesh": 225,
-          "texture": 219,
-          "texturePrints": [
-            "1140:2663509872",
-            "733:842408725"
-          ],
-          "meshes": [
-            "117805356475599"
-          ],
-          "meshPrints": [
-            "35035:1338252003"
-          ],
-          "meshVerts": "eab9e7a51026503f3c841040158be1bd44d1493f3c8410408353c3bd94b83b3f3c8410405347bcbd78b7583f3c841040"
-        },
-        {
-          "id": "taser",
-          "name": "Taser",
-          "textures": [
-            "82337709"
-          ],
-          "mesh": 226,
-          "texture": 220,
-          "texturePrints": [
-            "13795:202012879",
-            "2633:1799129979"
-          ],
-          "meshes": [
-            "82337638"
-          ],
-          "meshPrints": [
-            "23273:3476175714"
-          ],
-          "meshVerts": "b551353e5dbfc0bdf967d6bde887313e5d509fbda9467eb9e887313e498002becd8f22bbb551353edbe014beff5edabd"
-        },
-        {
-          "id": "c4",
-          "name": "C4",
-          "textures": [
-            "87643737848206"
-          ],
-          "mesh": 227,
-          "texture": 222,
-          "texturePrints": [
-            "920:749053858"
-          ],
-          "meshes": [
-            "124812262169382"
-          ],
-          "meshPrints": [
-            "2349:2792264875"
-          ],
-          "meshVerts": "79cd03c1085d7a40d935824100ded3be1c5d7ac0d935824100ded3be085d7a40d935824179cd03c11c5d7ac0d9358241"
-        }
-      ],
-      "skins": [
-        {
-          "target": "m4a1",
-          "name": "Dark Purple",
-          "res": 231,
-          "meshRes": 230,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "m4a1",
-          "name": "CS2 M4A4",
-          "res": 264,
-          "meshRes": 263,
-          "source": "Counter-Strike 2 model by Valve"
-        },
-        {
-          "target": "m4a1",
-          "name": "CS2 M4A1-S",
-          "res": 266,
-          "meshRes": 265,
-          "source": "Counter-Strike 2 model by Valve"
-        },
-        {
-          "target": "m9",
-          "name": "Desert Eagle",
-          "res": 233,
-          "meshRes": 232,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "remington",
-          "name": "Silver",
-          "res": 235,
-          "meshRes": 234,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "remington",
-          "name": "Oni Bucky",
-          "res": 260,
-          "meshRes": 259,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "ak47",
-          "name": "Silver",
-          "res": 237,
-          "meshRes": 236,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "ak47",
-          "name": "Oni Vandal Red",
-          "res": 239,
-          "meshRes": 238,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "ak47",
-          "name": "Oni Vandal White",
-          "res": 240,
-          "meshRes": 238,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "ak47",
-          "name": "Oni Vandal Black",
-          "res": 241,
-          "meshRes": 238,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "ak47",
-          "name": "Oni Vandal Green",
-          "res": 242,
-          "meshRes": 238,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "ak47",
-          "name": "Forsaken Vandal White",
-          "res": 248,
-          "meshRes": 247,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "ak47",
-          "name": "Gaia Vandal Red",
-          "res": 250,
-          "meshRes": 249,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "ak47",
-          "name": "Prelude Vandal Purple",
-          "res": 252,
-          "meshRes": 251,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "ak47",
-          "name": "Reaver Vandal Purple",
-          "res": 254,
-          "meshRes": 253,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "ak47",
-          "name": "CS2 AK-47",
-          "res": 262,
-          "meshRes": 261,
-          "source": "Counter-Strike 2 model by Valve"
-        },
-        {
-          "target": "revolver",
-          "name": "Black",
-          "res": 244,
-          "meshRes": 243,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "revolver",
-          "name": "Gold",
-          "res": 245,
-          "meshRes": 243,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "revolver",
-          "name": "Silver",
-          "res": 246,
-          "meshRes": 243,
-          "source": "Prison Life community, made by iitkenny"
-        },
-        {
-          "target": "revolver",
-          "name": "Arcane Sheriff",
-          "res": 256,
-          "meshRes": 255,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "revolver",
-          "name": "Rogue Bandit",
-          "res": 258,
-          "meshRes": 257,
-          "source": "Community VALORANT replica"
-        },
-        {
-          "target": "m700",
-          "name": "CS2 AWP",
-          "res": 268,
-          "meshRes": 267,
-          "source": "Counter-Strike 2 model by Valve"
-        },
-        {
-          "target": "m700",
-          "name": "Purple Neon AWP",
-          "res": 270,
-          "meshRes": 269,
-          "source": "Community model"
-        },
-        {
-          "target": "c4",
-          "name": "CS2 C4",
-          "res": 272,
-          "meshRes": 271,
-          "source": "Counter-Strike 2 model by Valve"
-        },
-        {
-          "target": "c4",
-          "name": "Pixel Bomb",
-          "res": 274,
-          "meshRes": 273,
-          "source": "Community model"
-        }
-      ]
-    }
-  ]
+    "games":  [
+                  {
+                      "id":  "prison-life",
+                      "name":  "Prison Life",
+                      "placeId":  "155615604",
+                      "source":  "Prison Life textures, Rave colors",
+                      "themes":  true,
+                      "targets":  [
+                                      {
+                                          "id":  "m4a1",
+                                          "name":  "M4A1",
+                                          "textures":  [
+                                                           "84696601038104"
+                                                       ],
+                                          "mesh":  211,
+                                          "texture":  212,
+                                          "texturePrints":  [
+                                                                "1199:2208716238",
+                                                                "915:2704130863"
+                                                            ],
+                                          "meshes":  [
+                                                         "89309227654647"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "100804:626936747"
+                                                         ],
+                                          "meshVerts":  "f2db823fd7516e400000c841f2db823fb5fe89400000c841c3af8f3c395097400000c8412d5a8a3fd19380400000c841"
+                                      },
+                                      {
+                                          "id":  "m9",
+                                          "name":  "M9",
+                                          "textures":  [
+                                                           "100649571955287"
+                                                       ],
+                                          "mesh":  213,
+                                          "texture":  214,
+                                          "texturePrints":  [
+                                                                "1016:243052547",
+                                                                "730:1265112270"
+                                                            ],
+                                          "meshes":  [
+                                                         "110631186758351"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "39047:3911416360"
+                                                         ],
+                                          "meshVerts":  "750e003f5dc457410000c841a553a13f284a55410000c8417fc6383f35e85d410000c841d869603fa6be51410000c841"
+                                      },
+                                      {
+                                          "id":  "remington",
+                                          "name":  "Remington 870",
+                                          "textures":  [
+                                                           "134695297080980"
+                                                       ],
+                                          "mesh":  215,
+                                          "texture":  216,
+                                          "texturePrints":  [
+                                                                "1101:2203713616",
+                                                                "838:3849203594"
+                                                            ],
+                                          "meshes":  [
+                                                         "85472077740638"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "40625:3956416242"
+                                                         ],
+                                          "meshVerts":  "d925a5bf59cf72c0daddc5c1c33736bfca16933fffffc7c1c33736bfe73596c0647ac5c1d925a5bf1dd1d23e86aec7c1"
+                                      },
+                                      {
+                                          "id":  "ak47",
+                                          "name":  "AK-47",
+                                          "textures":  [
+                                                           "82603222461633"
+                                                       ],
+                                          "mesh":  223,
+                                          "texture":  217,
+                                          "texturePrints":  [
+                                                                "1010:1863829474",
+                                                                "737:3117179255"
+                                                            ],
+                                          "meshes":  [
+                                                         "71100855161498"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "62631:239589886"
+                                                         ],
+                                          "meshVerts":  "73cbea3ea5258b400000c8c1399e6b3f7b8bfcbe0000c8c13ac5093fcc659cbf0000c8c1399e6b3f57a975400000c8c1"
+                                      },
+                                      {
+                                          "id":  "mp5",
+                                          "name":  "MP5",
+                                          "textures":  [
+                                                           "74453061964221"
+                                                       ],
+                                          "mesh":  224,
+                                          "texture":  218,
+                                          "texturePrints":  [
+                                                                "1182:596206425",
+                                                                "855:1133405943"
+                                                            ],
+                                          "meshes":  [
+                                                         "118007003118471"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "43402:1659125813"
+                                                         ],
+                                          "meshVerts":  "7189e03f3476bd3e9b4d9ebdc7e9e03fb41ed13efc30cc347b47db3f080eadbd5113a134c7e9e03fb41ed13e0a2809bd"
+                                      },
+                                      {
+                                          "id":  "revolver",
+                                          "name":  "Revolver",
+                                          "textures":  [
+                                                           "106990054205648"
+                                                       ],
+                                          "mesh":  225,
+                                          "texture":  219,
+                                          "texturePrints":  [
+                                                                "1140:2663509872",
+                                                                "733:842408725"
+                                                            ],
+                                          "meshes":  [
+                                                         "117805356475599"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "35035:1338252003"
+                                                         ],
+                                          "meshVerts":  "eab9e7a51026503f3c841040158be1bd44d1493f3c8410408353c3bd94b83b3f3c8410405347bcbd78b7583f3c841040"
+                                      },
+                                      {
+                                          "id":  "taser",
+                                          "name":  "Taser",
+                                          "textures":  [
+                                                           "82337709"
+                                                       ],
+                                          "mesh":  226,
+                                          "texture":  220,
+                                          "texturePrints":  [
+                                                                "13795:202012879",
+                                                                "2633:1799129979"
+                                                            ],
+                                          "meshes":  [
+                                                         "82337638"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "23273:3476175714"
+                                                         ],
+                                          "meshVerts":  "b551353e5dbfc0bdf967d6bde887313e5d509fbda9467eb9e887313e498002becd8f22bbb551353edbe014beff5edabd"
+                                      },
+                                      {
+                                          "id":  "c4",
+                                          "name":  "C4",
+                                          "textures":  [
+                                                           "87643737848206"
+                                                       ],
+                                          "mesh":  227,
+                                          "texture":  222,
+                                          "texturePrints":  [
+                                                                "920:749053858"
+                                                            ],
+                                          "meshes":  [
+                                                         "124812262169382"
+                                                     ],
+                                          "meshPrints":  [
+                                                             "2349:2792264875"
+                                                         ],
+                                          "meshVerts":  "79cd03c1085d7a40d935824100ded3be1c5d7ac0d935824100ded3be085d7a40d935824179cd03c11c5d7ac0d9358241"
+                                      }
+                                  ],
+                      "skins":  [
+                                    {
+                                        "target":  "m4a1",
+                                        "name":  "Dark Purple",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/dark-purple/Dark%20Purple.png",
+                                        "size":  497264,
+                                        "sha256":  "b476418f01c3900da2eaf114a38ba688747bf33ec1de3c2f23ba118a15a6bdaf",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/dark-purple/Dark%20Purple.mesh",
+                                        "meshSize":  264477,
+                                        "meshSha256":  "a014dc773a38a53076470b91e9a746202a95d7a4e79dc42c59408efe536f8d4f",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "m4a1",
+                                        "name":  "CS2 M4A4",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/m4a4-counter-strike-2/CS2%20M4A4.png",
+                                        "size":  1141371,
+                                        "sha256":  "e45ba22b4f01bf464bd14a602b82f993f72c69cbaad30c541404e4aa1a5b89c6",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/m4a4-counter-strike-2/CS2%20M4A4.mesh",
+                                        "meshSize":  853258,
+                                        "meshSha256":  "0feccd6a8afc0ccdf102e47b3d4b902c9171d93d2ae3dc20f02c4cf87d0eaa35",
+                                        "source":  "Counter-Strike 2 model by Valve"
+                                    },
+                                    {
+                                        "target":  "m4a1",
+                                        "name":  "CS2 M4A1-S",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/m4a1s-counter-strike-2/CS2%20M4A1-S.png",
+                                        "size":  1057534,
+                                        "sha256":  "59841b7eb1b60ad916d3f456f22414e38b876efb7ef2d21f97c7aac06fe941dd",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m4a1/m4a1s-counter-strike-2/CS2%20M4A1-S.mesh",
+                                        "meshSize":  766048,
+                                        "meshSha256":  "65586df362bddc0000a5773a39af2633101aae537b40a1f125e3a574273ab3c2",
+                                        "source":  "Counter-Strike 2 model by Valve"
+                                    },
+                                    {
+                                        "target":  "m9",
+                                        "name":  "Desert Eagle",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m9/desert-eagle/Desert%20Eagle.png",
+                                        "size":  168769,
+                                        "sha256":  "d30248b14aabc625bbf7fafd85e9ff6257b58647c9a8b1843cae8e599f0381e4",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/m9/desert-eagle/Desert%20Eagle.mesh",
+                                        "meshSize":  245106,
+                                        "meshSha256":  "6a03d2f29907368f82df29875b1f1c0abd2edc675b9bf6c6362edfac4ae5a108",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "remington",
+                                        "name":  "Silver",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/remington/silver/Silver.png",
+                                        "size":  874248,
+                                        "sha256":  "aa69e6d67b62b5b7da32147e8be1469d7b5a0f4a7963eab6b38274350b6c60ea",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/remington/silver/Silver.mesh",
+                                        "meshSize":  477362,
+                                        "meshSha256":  "35a6268f2ed7993d46b981d2696c6525b0c1f6369027eebd145348c09e2cd5d4",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "remington",
+                                        "name":  "Oni Bucky",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/remington/bucky-oni-valorant/Oni%20Bucky.png",
+                                        "size":  1223006,
+                                        "sha256":  "fc5bec15786e008bac4257affcb9e5a606b7d5df6c56e125ba47583961fe59d4",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/remington/bucky-oni-valorant/Oni%20Bucky.mesh",
+                                        "meshSize":  200962,
+                                        "meshSha256":  "c3fe445fbd6082ae042863e5fc50ef61d8092bb9b896674bb7cb65b34a4c386e",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Silver",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/silver/Silver.png",
+                                        "size":  509130,
+                                        "sha256":  "403a679b28bdaab5f3a96954cdb7c5eac171c61475023e440997317c80fcd879",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/silver/Silver.mesh",
+                                        "meshSize":  269769,
+                                        "meshSha256":  "cdde2d55422e505ee45e87dc58e299d1721d4e79c2c14b412d191c9c1dca5302",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Oni Vandal Red",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal%20Red.png",
+                                        "size":  1188225,
+                                        "sha256":  "f189490b9668ed1e9a9b364098eb1f4307503cf9d64f29ba120d3be5a494c042",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal.mesh",
+                                        "meshSize":  263803,
+                                        "meshSha256":  "4b652dabdee93a839a00e75e1ab91dc83636084a5456b38063d892e9c03980e8",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Oni Vandal White",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal%20White.png",
+                                        "size":  1273970,
+                                        "sha256":  "1dd4c54a9cd94e6e72bada96928795a94086ed3d46ea86cee82d740efb08035a",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal.mesh",
+                                        "meshSize":  263803,
+                                        "meshSha256":  "4b652dabdee93a839a00e75e1ab91dc83636084a5456b38063d892e9c03980e8",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Oni Vandal Black",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal%20Black.png",
+                                        "size":  1269779,
+                                        "sha256":  "642c693dc3371db904cc8606c27171bb8b4f0a4405e5a3b819963b72b15aafab",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal.mesh",
+                                        "meshSize":  263803,
+                                        "meshSha256":  "4b652dabdee93a839a00e75e1ab91dc83636084a5456b38063d892e9c03980e8",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Oni Vandal Green",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal%20Green.png",
+                                        "size":  1216484,
+                                        "sha256":  "2540735b2a660c5cc58b6c98e3024056ed5de061f31d0d6756af5a42e73fbcf7",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/oni-vandal/Oni%20Vandal.mesh",
+                                        "meshSize":  263803,
+                                        "meshSha256":  "4b652dabdee93a839a00e75e1ab91dc83636084a5456b38063d892e9c03980e8",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Forsaken Vandal White",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/foresaken-vandal-white/Forsaken%20Vandal%20White.png",
+                                        "size":  1123954,
+                                        "sha256":  "31c0169a3a3b95c0c3cc18d8d8c52244d3081eab78457a85baca22c223a8099c",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/foresaken-vandal-white/Forsaken%20Vandal%20White.mesh",
+                                        "meshSize":  186207,
+                                        "meshSha256":  "0a72cc5963187c3f79f8fbd2d521effd6f6f0ca17f9f3b99c963d060887ebdb9",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Gaia Vandal Red",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/gaia-vandal-red/Gaia%20Vandal%20Red.png",
+                                        "size":  879327,
+                                        "sha256":  "af7f989d5ba13915dae6fc3194c0c509fe6d3cfbb2121428f6cb783e4d06da99",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/gaia-vandal-red/Gaia%20Vandal%20Red.mesh",
+                                        "meshSize":  124311,
+                                        "meshSha256":  "3b069b0bfd42bb4c01c798385d65120e3a768b1b7a04d03d5ef67538f998162f",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Prelude Vandal Purple",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/prelude-vandal-purple/Prelude%20Vandal%20Purple.png",
+                                        "size":  926463,
+                                        "sha256":  "14d895299e6fa7301aa3d5223954680b4a4206e39b013aa3f47ec6449e11ffb3",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/prelude-vandal-purple/Prelude%20Vandal%20Purple.mesh",
+                                        "meshSize":  104528,
+                                        "meshSha256":  "2df87987f5895f96b48938d85fc1cda34238853cfbc11a8fa058958a1066f2c7",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "Reaver Vandal Purple",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/reaver-vandal-purple/Reaver%20Vandal%20Purple.png",
+                                        "size":  1381420,
+                                        "sha256":  "e0e294a39c12403764babbe21d6a0da53c2723f039fa1fc607ab11715acf825c",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/reaver-vandal-purple/Reaver%20Vandal%20Purple.mesh",
+                                        "meshSize":  140912,
+                                        "meshSha256":  "3145cf0a651f73c8a75474b5b6f3b0723a5c050fa5bbc0cc16a523420435e19b",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "ak47",
+                                        "name":  "CS2 AK-47",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/ak47-counter-strike-2/CS2%20AK-47.png",
+                                        "size":  1326137,
+                                        "sha256":  "b7f32b0b690a7dc2be573edbef67a83373befe482a31ba13c78377c11e632f15",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/ak47/ak47-counter-strike-2/CS2%20AK-47.mesh",
+                                        "meshSize":  499504,
+                                        "meshSha256":  "7a8ed2562e22907f01a29d8df6556cdef42b21dca744960b6fdef3cc8e2f2f7f",
+                                        "source":  "Counter-Strike 2 model by Valve"
+                                    },
+                                    {
+                                        "target":  "revolver",
+                                        "name":  "Black",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Black.png",
+                                        "size":  495811,
+                                        "sha256":  "7a91a5e890547dfcbc20415eb7afbb09c825c978421ba0ecce105f954502b35e",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Revolver.mesh",
+                                        "meshSize":  251665,
+                                        "meshSha256":  "4f9fd2738af687db78a088f085fbe69789584edc6230f7041cf50aed757c832b",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "revolver",
+                                        "name":  "Gold",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Gold.png",
+                                        "size":  702939,
+                                        "sha256":  "6934902c282d6687b9c7a67d2f19f2a2247bfdacc52f1312e83e514d8d87a073",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Revolver.mesh",
+                                        "meshSize":  251665,
+                                        "meshSha256":  "4f9fd2738af687db78a088f085fbe69789584edc6230f7041cf50aed757c832b",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "revolver",
+                                        "name":  "Silver",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Silver.png",
+                                        "size":  664025,
+                                        "sha256":  "1bbd691ad4a66cb726088e37c70a5da4ddc86bb13b307a82e8e8e773e5648723",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/black-gold-silver/Revolver.mesh",
+                                        "meshSize":  251665,
+                                        "meshSha256":  "4f9fd2738af687db78a088f085fbe69789584edc6230f7041cf50aed757c832b",
+                                        "source":  "Prison Life community, made by iitkenny"
+                                    },
+                                    {
+                                        "target":  "revolver",
+                                        "name":  "Arcane Sheriff",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/arcane-sheriff/Arcane%20Sheriff.png",
+                                        "size":  1190180,
+                                        "sha256":  "0e442658060635281d1e5de0c5587e5fc75e3dc0e034b68b6127e18a36bf7b27",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/arcane-sheriff/Arcane%20Sheriff.mesh",
+                                        "meshSize":  117149,
+                                        "meshSha256":  "8c2807da1bce0cc3520d5c125deab77589fd3f4c30927d71ea0f67444f892b40",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "revolver",
+                                        "name":  "Rogue Bandit",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/rogue-bandit-valorant-skin/Rogue%20Bandit.png",
+                                        "size":  643388,
+                                        "sha256":  "006228d6f3957ebf36903b26982ec80989ccbb6eded9ee59f33d9927fde7dd99",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/revolver/rogue-bandit-valorant-skin/Rogue%20Bandit.mesh",
+                                        "meshSize":  204032,
+                                        "meshSha256":  "7687e35c9187c7ffaca03fc69e071b046bd6235bd50ec002d9300764875cbc89",
+                                        "source":  "Community VALORANT replica"
+                                    },
+                                    {
+                                        "target":  "c4",
+                                        "name":  "CS2 C4",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/c4/bomb-c4-explosive-model-cs2/CS2%20C4.png",
+                                        "size":  1077616,
+                                        "sha256":  "bb53494a3563eea9224db6f7d72c48835a29a6d0e84426e6d86f66bda5bff36e",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/c4/bomb-c4-explosive-model-cs2/CS2%20C4.mesh",
+                                        "meshSize":  353102,
+                                        "meshSha256":  "423a1e169b665ba4216cfd1026712a45e97d460a7ac3a3be359ddfcd68d0a0da",
+                                        "source":  "Counter-Strike 2 model by Valve"
+                                    },
+                                    {
+                                        "target":  "c4",
+                                        "name":  "Pixel Bomb",
+                                        "url":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/c4/counter-strike-pixel-bomb/Pixel%20Bomb.png",
+                                        "size":  14608,
+                                        "sha256":  "001342a30a1779ebf045ce680649928f929485b72dc8c1396c0a9670454f0967",
+                                        "meshUrl":  "https://raw.githubusercontent.com/elistrrdev/Rave/main/games/prison-life/skins/c4/counter-strike-pixel-bomb/Pixel%20Bomb.mesh",
+                                        "meshSize":  3588,
+                                        "meshSha256":  "582e376519de40b061d4b9328fe1cd2f9a8a820edd67d0f2e4e8551747e474d4",
+                                        "source":  "Community model"
+                                    }
+                                ]
+                  }
+              ]
 }

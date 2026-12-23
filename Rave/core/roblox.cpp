@@ -5,6 +5,7 @@
 #include "system.hpp"
 #include "zip.hpp"
 #include <windows.h>
+#include <shlobj.h>
 #include <atomic>
 #include <mutex>
 #include <sstream>
@@ -353,4 +354,85 @@ bool roblox::launch(const std::string& guid, const std::wstring& args, std::stri
 bool roblox::isRunning()
 {
     return !sys::findProcesses(kPlayerExe).empty();
+}
+
+namespace
+{
+    uint64_t removeFilesInDir(const std::wstring& dir, const wchar_t* prefix, int& count)
+    {
+        uint64_t freed = 0;
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE)
+            return 0;
+        do
+        {
+            std::wstring name = fd.cFileName;
+            if (name == L"." || name == L"..")
+                continue;
+            if (prefix && _wcsnicmp(name.c_str(), prefix, wcslen(prefix)) != 0)
+                continue;
+            std::wstring full = dir + L"\\" + name;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            {
+                freed += removeFilesInDir(full, nullptr, count);
+                RemoveDirectoryW(full.c_str());
+            }
+            else if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            {
+                uint64_t sz = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+                SetFileAttributesW(full.c_str(), FILE_ATTRIBUTE_NORMAL);
+                if (DeleteFileW(full.c_str()))
+                {
+                    freed += sz;
+                    ++count;
+                }
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+        return freed;
+    }
+
+    std::wstring localAppDataRoot()
+    {
+        std::wstring dir;
+        PWSTR raw = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &raw)))
+            dir = raw;
+        CoTaskMemFree(raw);
+        return dir;
+    }
+}
+
+uint64_t roblox::clearLogsAndDumps(int& filesRemoved)
+{
+    filesRemoved = 0;
+    std::wstring base = localAppDataRoot();
+    if (base.empty())
+        return 0;
+    uint64_t freed = 0;
+    freed += removeFilesInDir(base + L"\\Roblox\\logs", nullptr, filesRemoved);
+    freed += removeFilesInDir(base + L"\\Roblox\\CrashDumps", nullptr, filesRemoved);
+    freed += removeFilesInDir(base + L"\\CrashDumps", L"Roblox", filesRemoved);
+    return freed;
+}
+
+bool roblox::removeAllVersions()
+{
+    std::wstring root = paths::versions();
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((root + L"\\version-*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE)
+        return true;
+    std::vector<std::wstring> remove;
+    do
+    {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            remove.push_back(root + L"\\" + fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    bool ok = true;
+    for (auto& dir : remove)
+        ok &= paths::removeTree(dir);
+    return ok;
 }

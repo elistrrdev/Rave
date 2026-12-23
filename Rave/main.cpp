@@ -7,6 +7,7 @@
 #include "core/protocol.hpp"
 #include "core/system.hpp"
 #include <shellapi.h>
+#include <uxtheme.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 
@@ -27,6 +28,169 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 static const wchar_t* kWindowClass = L"Rave";
 static const ULONG_PTR kJoinMessage = 0x52415645;
+static const UINT WM_RAVE_TRAY = WM_APP + 20;
+static UINT g_taskbarCreated = 0;
+static bool g_forceQuit = false;
+
+namespace tray
+{
+    enum MenuId { ID_OPEN = 1001, ID_SETTINGS = 1002, ID_QUIT = 1003 };
+
+    enum class AppMode { Default, AllowDark, ForceDark, ForceLight };
+    using SetPreferredAppModeFn = AppMode(WINAPI*)(AppMode);
+    using FlushMenuThemesFn = void(WINAPI*)();
+    using RefreshPolicyFn = void(WINAPI*)();
+
+    static HMODULE g_uxtheme = nullptr;
+    static SetPreferredAppModeFn g_setPreferredAppMode = nullptr;
+    static FlushMenuThemesFn g_flushMenuThemes = nullptr;
+    static RefreshPolicyFn g_refreshPolicy = nullptr;
+    static NOTIFYICONDATAW g_nid{};
+    static bool g_shown = false;
+    static HICON g_icon = nullptr;
+
+    static bool systemUsesDark()
+    {
+        DWORD value = 1, size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)
+            return false;
+        HIGHCONTRAST hc{ sizeof(hc) };
+        if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON))
+            return false;
+        return value == 0;
+    }
+
+    static void applyTheme()
+    {
+        if (!g_uxtheme)
+        {
+            if (sys::windowsBuild() < 18362)
+                return;
+            g_uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (!g_uxtheme)
+                return;
+            g_setPreferredAppMode = (SetPreferredAppModeFn)GetProcAddress(g_uxtheme, MAKEINTRESOURCEA(135));
+            g_flushMenuThemes = (FlushMenuThemesFn)GetProcAddress(g_uxtheme, MAKEINTRESOURCEA(136));
+            g_refreshPolicy = (RefreshPolicyFn)GetProcAddress(g_uxtheme, MAKEINTRESOURCEA(104));
+        }
+        bool dark = systemUsesDark();
+        if (g_setPreferredAppMode)
+            g_setPreferredAppMode(dark ? AppMode::ForceDark : AppMode::ForceLight);
+        if (g_refreshPolicy)
+            g_refreshPolicy();
+        if (g_flushMenuThemes)
+            g_flushMenuThemes();
+    }
+
+    static void init(HWND hwnd, HICON icon)
+    {
+        g_icon = icon;
+        g_nid = {};
+        g_nid.cbSize = sizeof(g_nid);
+        g_nid.hWnd = hwnd;
+        g_nid.uID = 1;
+        g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        g_nid.uCallbackMessage = WM_RAVE_TRAY;
+        g_nid.hIcon = g_icon;
+        wcscpy_s(g_nid.szTip, RAVE_WNAME);
+        applyTheme();
+    }
+
+    static void show()
+    {
+        if (!g_nid.hWnd)
+            return;
+        if (g_shown)
+            Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+        else
+            g_shown = Shell_NotifyIconW(NIM_ADD, &g_nid) != FALSE;
+    }
+
+    static void hide()
+    {
+        if (!g_shown)
+            return;
+        Shell_NotifyIconW(NIM_DELETE, &g_nid);
+        g_shown = false;
+    }
+
+    static void restore(HWND hwnd)
+    {
+        hide();
+        ShowWindow(hwnd, SW_SHOW);
+        if (IsIconic(hwnd))
+            ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
+    }
+
+    static void showMenu(HWND hwnd)
+    {
+        applyTheme();
+        HMENU menu = CreatePopupMenu();
+        if (!menu)
+            return;
+        AppendMenuW(menu, MF_STRING, ID_OPEN, L"Open Rave");
+        SetMenuDefaultItem(menu, ID_OPEN, FALSE);
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"Settings");
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, ID_QUIT, L"Quit Rave");
+
+        POINT pt{};
+        GetCursorPos(&pt);
+        SetForegroundWindow(hwnd);
+        UINT cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, nullptr);
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        DestroyMenu(menu);
+
+        if (cmd == ID_OPEN)
+            restore(hwnd);
+        else if (cmd == ID_SETTINGS)
+        {
+            restore(hwnd);
+            ui::OpenSettings();
+        }
+        else if (cmd == ID_QUIT)
+        {
+            g_forceQuit = true;
+            hide();
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+static UINT queryInitialDpi()
+{
+    using GetDpiForSystemFn = UINT(WINAPI*)();
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    auto fn = user32 ? (GetDpiForSystemFn)GetProcAddress(user32, "GetDpiForSystem") : nullptr;
+    if (fn)
+        return fn();
+    HDC dc = GetDC(nullptr);
+    UINT dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY);
+    ReleaseDC(nullptr, dc);
+    return dpi ? dpi : 96;
+}
+
+static UINT queryWindowDpi(HWND hwnd)
+{
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    auto fn = user32 ? (GetDpiForWindowFn)GetProcAddress(user32, "GetDpiForWindow") : nullptr;
+    if (fn)
+    {
+        UINT d = fn(hwnd);
+        if (d)
+            return d;
+    }
+    return queryInitialDpi();
+}
+
+static void syncWindowSize()
+{
+    window::ui::size = { std::round(window::ui::base.x * dpi::scale), std::round(window::ui::base.y * dpi::scale) };
+    window::ui::rounding = std::round(2.f * dpi::scale);
+}
 
 static std::wstring websiteJoinArg()
 {
@@ -107,13 +271,26 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     paths::localData();
     settings::load();
 
+    g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+
+    dpi::scale = std::clamp(queryInitialDpi() / 96.f, 1.f, 4.f);
+    syncWindowSize();
+
     WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, hInstance, nullptr, nullptr, nullptr, nullptr, kWindowClass, nullptr };
     wc.hIcon = (HICON)LoadImageW(hInstance, MAKEINTRESOURCEW(2), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR);
     wc.hIconSm = (HICON)LoadImageW(hInstance, MAKEINTRESOURCEW(2), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     ::RegisterClassExW(&wc);
 
-    window::dx::hwnd = ::CreateWindowW(wc.lpszClassName, RAVE_WNAME, WS_POPUP, (GetSystemMetrics(SM_CXSCREEN) / 2) - (int)(window::dx::size.x) / 2, (GetSystemMetrics(SM_CYSCREEN) / 2) - (int)(window::dx::size.y) / 2, 0, 0, NULL, NULL, wc.hInstance, NULL);
+    int startW = (int)window::dx::size.x;
+    int startH = (int)window::dx::size.y;
+    window::dx::hwnd = ::CreateWindowW(wc.lpszClassName, RAVE_WNAME, WS_POPUP, (GetSystemMetrics(SM_CXSCREEN) - startW) / 2, (GetSystemMetrics(SM_CYSCREEN) - startH) / 2, startW, startH, NULL, NULL, wc.hInstance, NULL);
+
+    UINT winDpi = queryWindowDpi(window::dx::hwnd);
+    dpi::scale = std::clamp(winDpi / 96.f, 1.f, 4.f);
+    dpi::dirty = false;
+    syncWindowSize();
+    SetWindowPos(window::dx::hwnd, nullptr, (GetSystemMetrics(SM_CXSCREEN) - (int)window::dx::size.x) / 2, (GetSystemMetrics(SM_CYSCREEN) - (int)window::dx::size.y) / 2, (int)window::dx::size.x, (int)window::dx::size.y, SWP_NOZORDER);
 
     SetWindowLongA(window::dx::hwnd, GWL_EXSTYLE, GetWindowLong(window::dx::hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
     SetLayeredWindowAttributes(window::dx::hwnd, RGB(0, 0, 0), 255, LWA_ALPHA);
@@ -132,6 +309,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     ChangeWindowMessageFilterEx(window::dx::hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     SendMessageW(window::dx::hwnd, WM_SETICON, ICON_BIG, (LPARAM)wc.hIcon);
     SendMessageW(window::dx::hwnd, WM_SETICON, ICON_SMALL, (LPARAM)wc.hIconSm);
+    tray::init(window::dx::hwnd, wc.hIconSm);
 
     ::ShowWindow(window::dx::hwnd, SW_SHOWDEFAULT);
     ::UpdateWindow(window::dx::hwnd);
@@ -187,6 +365,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         g_SwapChainOccluded = false;
 
+        if (dpi::dirty)
+        {
+            dpi::dirty = false;
+            syncWindowSize();
+            f.RenderFonts();
+            ImGui_ImplDX11_InvalidateDeviceObjects();
+            ImGui_ImplDX11_CreateDeviceObjects();
+            ui::OnDpiChanged();
+        }
+
         if (g_ResizeWidth != 0 && g_ResizeHeight != 0)
         {
             CleanupRenderTarget();
@@ -211,6 +399,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
     }
 
+    tray::hide();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
@@ -406,6 +595,12 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
         return true;
 
+    if (g_taskbarCreated && msg == g_taskbarCreated && !IsWindowVisible(hWnd))
+    {
+        tray::show();
+        return 0;
+    }
+
     switch (msg)
     {
     case WM_SIZE:
@@ -414,6 +609,19 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         g_ResizeWidth = (UINT)LOWORD(lParam);
         g_ResizeHeight = (UINT)HIWORD(lParam);
         return 0;
+    case WM_DPICHANGED:
+    {
+        UINT newDpi = HIWORD(wParam);
+        dpi::update(newDpi);
+        syncWindowSize();
+        const RECT* suggested = (const RECT*)lParam;
+        int w = (int)window::ui::size.x;
+        int h = (int)window::ui::size.y;
+        int x = suggested ? suggested->left : 0;
+        int y = suggested ? suggested->top : 0;
+        SetWindowPos(hWnd, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
     case WM_SYSCOMMAND:
         if ((wParam & 0xfff0) == SC_KEYMENU)
             return 0;
@@ -422,14 +630,18 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (wParam == launcher::WindowMinimize)
             ShowWindow(hWnd, SW_MINIMIZE);
         else if (wParam == launcher::WindowHide)
-            ShowWindow(hWnd, SW_HIDE);
-        else if (wParam == launcher::WindowRestore)
         {
-            ShowWindow(hWnd, SW_SHOW);
-            if (IsIconic(hWnd))
-                ShowWindow(hWnd, SW_RESTORE);
-            SetForegroundWindow(hWnd);
+            ShowWindow(hWnd, SW_HIDE);
+            tray::show();
         }
+        else if (wParam == launcher::WindowRestore)
+            tray::restore(hWnd);
+        return 0;
+    case WM_RAVE_TRAY:
+        if (lParam == WM_LBUTTONUP || lParam == WM_LBUTTONDBLCLK)
+            tray::restore(hWnd);
+        else if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU)
+            tray::showMenu(hWnd);
         return 0;
     case WM_COPYDATA:
     {
@@ -446,8 +658,22 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     }
     case WM_SETTINGCHANGE:
         caret::refresh();
+        if (lParam && lstrcmpiW((LPCWSTR)lParam, L"ImmersiveColorSet") == 0)
+            tray::applyTheme();
+        break;
+    case WM_THEMECHANGED:
+        tray::applyTheme();
+        break;
+    case WM_CLOSE:
+        if (!g_forceQuit && launcher::hideOnClose())
+        {
+            ShowWindow(hWnd, SW_HIDE);
+            tray::show();
+            return 0;
+        }
         break;
     case WM_DESTROY:
+        tray::hide();
         ::PostQuitMessage(0);
         return 0;
     }

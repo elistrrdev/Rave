@@ -5,7 +5,7 @@ auto items::input(const std::string& label, char* buf, size_t bufsize) noexcept 
 	ImGuiWindow* window = GetCurrentWindow();
 
 	_V2 pos(window->DC.CursorPos);
-	_V2 _size(window->Size.x - GetCursorPosX() * 2, 6);
+	_V2 _size(window->Size.x - GetCursorPosX() * 2, dpi::S(6));
 
 	std::string L = "###" + label;
 
@@ -23,10 +23,10 @@ auto items::input(const std::string& label, char* buf, size_t bufsize) noexcept 
 	bool r = InputText(L.c_str(), buf, bufsize, 0);
 	bool act = filled || IsItemActive();
 
-	float fact = 1;
+	float fact = std::max(1.f, dpi::S(1));
 	window->DrawList->AddRectFilled(pos + _V2(0, size.y - fact * 2), pos + size - _V2(0, fact), _CO(act ? colors::Second : colors::Main));
 	if (act)
-		window->DrawList->AddShadowRect(pos + _V2(0, size.y - fact * 2), pos + size - _V2(0, fact), _CO(colors::Second), 15.f, {});
+		window->DrawList->AddShadowRect(pos + _V2(0, size.y - fact * 2), pos + size - _V2(0, fact), _CO(colors::Second), dpi::S(15.f), {});
 
 	PopStyleVar();
 	PopStyleColor(2);

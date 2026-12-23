@@ -23,6 +23,9 @@ namespace launcher
     void startMonitor();
     void launch();
     void launchWebsite(std::string launchString);
+    void clearRobloxCache();
+    void reinstallRoblox();
+    bool hideOnClose();
 
     Task task();
     float progress();

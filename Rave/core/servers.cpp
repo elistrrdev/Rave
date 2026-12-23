@@ -1,13 +1,19 @@
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
 #include "servers.hpp"
 #include "json.hpp"
 #include "net.hpp"
 #include "system.hpp"
-#include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <mutex>
 #include <set>
+#include <thread>
+
+#pragma comment(lib, "ws2_32.lib")
 
 namespace
 {
@@ -26,7 +32,29 @@ namespace
         double lat = 0, lon = 0;
     };
 
+    struct Live
+    {
+        int playing = 0;
+        int maxPlayers = 0;
+        int ping = -1;
+        double fps = 60.0;
+    };
+
+    struct Candidate
+    {
+        servers::Server server;
+        std::string ip;
+        int robloxPing = -1;
+        double fps = 60.0;
+        double estPing = 0.0;
+    };
+
     const double kPi = 3.14159265358979323846;
+    const DWORD kLocationKeep = 30 * 60 * 1000;
+    const DWORD kDatacenterKeep = 6 * 60 * 60 * 1000;
+    const DWORD kRttKeep = 30 * 60 * 1000;
+    const int kMaxCountries = 6;
+    const int kMaxPublicPages = 10;
 
     double km(double lat1, double lon1, double lat2, double lon2)
     {
@@ -36,15 +64,15 @@ namespace
         return 6371.0 * 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
     }
 
-    int pingFor(double distance)
+    double estPingFor(double distance)
     {
-        return std::clamp((int)std::lround(8.0 + distance / 60.0), 1, 999);
+        return std::clamp(8.0 + distance / 60.0, 1.0, 999.0);
     }
 
     struct Budget
     {
         DWORD start = GetTickCount();
-        DWORD limit = 6000;
+        DWORD limit = 6500;
         bool over() const { return GetTickCount() - start >= limit; }
         DWORD left() const
         {
@@ -57,7 +85,11 @@ namespace
     {
         DWORD wait = budget.left();
         if (wait < 300)
+        {
+            if (status)
+                *status = -1;
             return false;
+        }
         net::Response r;
         bool sent = net::get(url, r, nullptr, L"Accept: application/json\r\n", wait);
         if (status)
@@ -74,11 +106,12 @@ namespace
         return 0;
     }
 
-    Here locate(const Budget& budget)
+    Here locate(const Budget& budget, std::string& reason)
     {
         Here h;
         json::Value v;
-        if (getJson(L"https://ipinfo.io/json", v, budget) && v.isObject())
+        int status = 0;
+        if (getJson(L"https://ipinfo.io/json", v, budget, &status) && v.isObject())
         {
             const std::string& loc = v["loc"].str();
             size_t comma = loc.find(',');
@@ -95,7 +128,8 @@ namespace
             return h;
 
         json::Value w;
-        if (getJson(L"https://ipwho.is/", w, budget) && w.isObject() && w["success"].boolean)
+        int status2 = 0;
+        if (getJson(L"https://ipwho.is/", w, budget, &status2) && w.isObject() && w["success"].boolean)
         {
             h.lat = number(w["latitude"]);
             h.lon = number(w["longitude"]);
@@ -103,14 +137,32 @@ namespace
             h.country = w["country_code"].str();
             h.ok = !h.country.empty() && (h.lat != 0 || h.lon != 0);
         }
+        if (!h.ok)
+        {
+            if (status == -1 || status2 == -1)
+                reason = "Timed out finding your location";
+            else if (status == 429 || status2 == 429)
+                reason = "Location lookup rate limited (429)";
+            else
+                reason = "Could not find your location";
+        }
         return h;
     }
 
-    bool datacenters(std::map<int64_t, Spot>& byId, std::vector<Spot>& spots, const Budget& budget)
+    bool datacenters(std::map<int64_t, Spot>& byId, std::vector<Spot>& spots, const Budget& budget, std::string& reason)
     {
         json::Value v;
-        if (!getJson(L"https://apis.rovalra.com/v1/datacenters/list", v, budget) || v.type != json::Value::Type::Array)
+        int status = 0;
+        if (!getJson(L"https://apis.rovalra.com/v1/datacenters/list", v, budget, &status) || v.type != json::Value::Type::Array)
+        {
+            if (status == -1)
+                reason = "Timed out loading server locations";
+            else if (status == 429)
+                reason = "RoValra rate limited (429)";
+            else
+                reason = "Could not load Roblox server locations";
             return false;
+        }
         for (const json::Value& item : v.items)
         {
             if (item["inactive"].boolean)
@@ -127,46 +179,97 @@ namespace
             for (const json::Value& id : item["dataCenterIds"].items)
                 byId[(int64_t)number(id)] = s;
         }
+        if (spots.empty())
+            reason = "Server location list was empty";
         return !spots.empty();
     }
 
-    struct Live
+    struct RttEntry
     {
-        int playing = 0;
-        int maxPlayers = 0;
+        int ms = -1;
+        DWORD at = 0;
     };
 
-    bool liveServers(uint64_t placeId, std::map<std::string, Live>& out, std::string& error, const Budget& budget)
+    struct Known
     {
-        std::string cursor;
-        for (int page = 0; page < 3 && !budget.over(); ++page)
+        std::mutex lock;
+        DWORD hereAt = 0;
+        Here here;
+        DWORD spotsAt = 0;
+        std::map<int64_t, Spot> byId;
+        std::vector<Spot> spots;
+        std::map<std::string, RttEntry> rtt;
+    } known;
+
+    int probeTcpRtt(const std::string& ip, DWORD timeoutMs)
+    {
+        if (ip.empty())
+            return -1;
         {
-            std::wstring url = L"https://games.roblox.com/v1/games/" + std::to_wstring(placeId) +
-                L"/servers/Public?limit=100&excludeFullGames=true";
-            if (!cursor.empty())
-                url += L"&cursor=" + sys::widen(servers::urlEncode(cursor));
-            json::Value v;
-            int status = 0;
-            if (!getJson(url, v, budget, &status))
-            {
-                if (page == 0)
-                    error = status == 429 ? "Roblox is busy, try again in a minute" : status == 400 ? "This place was not found" : "Could not load the server list";
-                break;
-            }
-            for (const json::Value& s : v["data"].items)
-            {
-                Live l;
-                l.playing = (int)number(s["playing"]);
-                l.maxPlayers = (int)number(s["maxPlayers"]);
-                if (!s["id"].str().empty() && l.maxPlayers > 0 && l.playing < l.maxPlayers)
-                    out[s["id"].str()] = l;
-            }
-            cursor = v["nextPageCursor"].str();
-            if (cursor.empty())
-                break;
-            Sleep(100);
+            std::lock_guard<std::mutex> guard(known.lock);
+            auto it = known.rtt.find(ip);
+            if (it != known.rtt.end() && GetTickCount() - it->second.at < kRttKeep)
+                return it->second.ms;
         }
-        return !out.empty();
+
+        static std::once_flag wsaOnce;
+        std::call_once(wsaOnce, [] {
+            WSADATA wd{};
+            WSAStartup(MAKEWORD(2, 2), &wd);
+        });
+
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(443);
+        if (inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1)
+            return -1;
+
+        SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (s == INVALID_SOCKET)
+            return -1;
+
+        u_long nonblock = 1;
+        ioctlsocket(s, FIONBIO, &nonblock);
+
+        LARGE_INTEGER freq{}, t0{}, t1{};
+        QueryPerformanceFrequency(&freq);
+        QueryPerformanceCounter(&t0);
+
+        int ms = -1;
+        int rc = connect(s, (sockaddr*)&addr, sizeof(addr));
+        if (rc == 0)
+        {
+            QueryPerformanceCounter(&t1);
+            ms = std::max(1, (int)((t1.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart));
+        }
+        else if (WSAGetLastError() == WSAEWOULDBLOCK)
+        {
+            fd_set wfds, efds;
+            FD_ZERO(&wfds);
+            FD_ZERO(&efds);
+            FD_SET(s, &wfds);
+            FD_SET(s, &efds);
+            timeval tv{};
+            tv.tv_sec = (long)(timeoutMs / 1000);
+            tv.tv_usec = (long)((timeoutMs % 1000) * 1000);
+            int sel = select(0, nullptr, &wfds, &efds, &tv);
+            if (sel > 0)
+            {
+                int err = 0;
+                int len = sizeof(err);
+                getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&err, &len);
+                if (err == 0 || err == WSAECONNREFUSED)
+                {
+                    QueryPerformanceCounter(&t1);
+                    ms = std::max(1, (int)((t1.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart));
+                }
+            }
+        }
+        closesocket(s);
+
+        std::lock_guard<std::mutex> guard(known.lock);
+        known.rtt[ip] = { ms, GetTickCount() };
+        return ms;
     }
 
     std::string urlDecode(const std::string& text)
@@ -204,21 +307,43 @@ namespace
         return {};
     }
 
-    struct Known
-    {
-        std::mutex lock;
-        DWORD hereAt = 0;
-        Here here;
-        DWORD spotsAt = 0;
-        std::map<int64_t, Spot> byId;
-        std::vector<Spot> spots;
-    } known;
-
-    const DWORD kKeep = 30 * 60 * 1000;
-
     bool digitsOnly(const std::string& s)
     {
         return !s.empty() && s.size() <= 19 && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
+    }
+
+    struct RegionEntry
+    {
+        std::string id;
+        std::string city;
+        std::string country;
+        std::string ip;
+        int64_t dcId = 0;
+        double fallbackDistance = 0;
+    };
+
+    double scoreCandidate(const Candidate& c)
+    {
+        double score = c.estPing;
+        if (c.fps < 55.0)
+            score += (55.0 - c.fps) * 2.5;
+        if (c.fps < 45.0)
+            score += (45.0 - c.fps) * 4.0;
+        int freeSlots = c.server.maxPlayers - c.server.playing;
+        if (freeSlots <= 1)
+            score += 35.0;
+        else if (freeSlots == 2)
+            score += 10.0;
+        if (c.robloxPing > 0 && c.robloxPing > c.estPing + 80.0)
+            score += (c.robloxPing - (c.estPing + 80.0)) * 0.25;
+        if (c.server.playing > 0)
+            score -= std::min(c.server.playing, 12) * 0.25;
+        return score;
+    }
+
+    bool strongMatch(const Live& l, double d)
+    {
+        return (l.maxPlayers - l.playing) >= 3 && l.fps >= 55.0 && estPingFor(d) <= 45.0;
     }
 }
 
@@ -250,39 +375,125 @@ servers::Result servers::find(uint64_t placeId)
     std::vector<Spot> spots;
     {
         std::lock_guard<std::mutex> guard(known.lock);
-        if (known.here.ok && GetTickCount() - known.hereAt < kKeep)
+        DWORD now = GetTickCount();
+        if (known.here.ok && now - known.hereAt < kLocationKeep)
             here = known.here;
-        if (!known.spots.empty() && GetTickCount() - known.spotsAt < kKeep)
+        if (!known.spots.empty() && now - known.spotsAt < kDatacenterKeep)
         {
             byId = known.byId;
             spots = known.spots;
         }
     }
+
+    std::mutex liveLock;
+    std::map<std::string, Live> live;
+    std::string liveError;
+    std::atomic<bool> stopLive{ false };
+    std::atomic<bool> liveDone{ false };
+
+    std::thread liveThread([&] {
+        std::string cursor;
+        for (int page = 0; page < kMaxPublicPages && !budget.over() && !stopLive.load(); ++page)
+        {
+            std::wstring url = L"https://games.roblox.com/v1/games/" + std::to_wstring(placeId) +
+                L"/servers/Public?limit=100&excludeFullGames=true";
+            if (!cursor.empty())
+                url += L"&cursor=" + sys::widen(servers::urlEncode(cursor));
+            json::Value v;
+            int status = 0;
+            if (!getJson(url, v, budget, &status))
+            {
+                if (page == 0)
+                {
+                    if (status == 429)
+                        liveError = "Roblox server list rate limited (429)";
+                    else if (status == 400)
+                        liveError = "This place was not found";
+                    else if (status == -1)
+                        liveError = "Timed out loading Roblox server list";
+                    else
+                        liveError = "Could not load the Roblox server list";
+                }
+                break;
+            }
+            {
+                std::lock_guard<std::mutex> guard(liveLock);
+                for (const json::Value& s : v["data"].items)
+                {
+                    Live l;
+                    l.playing = (int)number(s["playing"]);
+                    l.maxPlayers = (int)number(s["maxPlayers"]);
+                    l.ping = s["ping"].type == json::Value::Type::Number ? (int)std::lround(s["ping"].number) : -1;
+                    l.fps = s["fps"].type == json::Value::Type::Number ? s["fps"].number : 60.0;
+                    const std::string& id = s["id"].str();
+                    if (!id.empty() && l.maxPlayers > 0 && l.playing < l.maxPlayers)
+                        live[id] = l;
+                }
+            }
+            cursor = v["nextPageCursor"].str();
+            if (cursor.empty())
+                break;
+            if (page >= 2)
+                Sleep(80);
+        }
+        liveDone = true;
+    });
+
+    std::string locError, dcError;
+    std::thread locThread;
+    std::thread dcThread;
     if (!here.ok)
     {
-        here = locate(budget);
-        if (!here.ok)
-        {
-            result.error = "Could not find your location";
-            return result;
-        }
-        std::lock_guard<std::mutex> guard(known.lock);
-        known.here = here;
-        known.hereAt = GetTickCount();
+        locThread = std::thread([&] {
+            Here found = locate(budget, locError);
+            if (found.ok)
+            {
+                std::lock_guard<std::mutex> guard(known.lock);
+                known.here = found;
+                known.hereAt = GetTickCount();
+            }
+            here = found;
+        });
+    }
+    if (spots.empty())
+    {
+        dcThread = std::thread([&] {
+            std::map<int64_t, Spot> newById;
+            std::vector<Spot> newSpots;
+            if (datacenters(newById, newSpots, budget, dcError))
+            {
+                std::lock_guard<std::mutex> guard(known.lock);
+                known.byId = newById;
+                known.spots = newSpots;
+                known.spotsAt = GetTickCount();
+                byId = std::move(newById);
+                spots = std::move(newSpots);
+            }
+        });
+    }
+
+    if (locThread.joinable())
+        locThread.join();
+    if (dcThread.joinable())
+        dcThread.join();
+
+    if (!here.ok)
+    {
+        stopLive = true;
+        if (liveThread.joinable())
+            liveThread.join();
+        result.error = locError.empty() ? "Could not find your location" : locError;
+        return result;
     }
     result.where = here.city.empty() ? here.country : here.city + ", " + here.country;
 
     if (spots.empty())
     {
-        if (!datacenters(byId, spots, budget))
-        {
-            result.error = "Could not load the Roblox server locations";
-            return result;
-        }
-        std::lock_guard<std::mutex> guard(known.lock);
-        known.byId = byId;
-        known.spots = spots;
-        known.spotsAt = GetTickCount();
+        stopLive = true;
+        if (liveThread.joinable())
+            liveThread.join();
+        result.error = dcError.empty() ? "Could not load Roblox server locations" : dcError;
+        return result;
     }
 
     std::map<std::string, double> nearest;
@@ -298,73 +509,180 @@ servers::Result servers::find(uint64_t placeId)
         countries.push_back({ d, code });
     std::sort(countries.begin(), countries.end());
 
-    std::map<std::string, Live> live;
-    std::string error;
-    if (!liveServers(placeId, live, error, budget))
+    std::vector<std::pair<double, std::string>> chosen;
+    double bestDist = countries.empty() ? 0.0 : countries[0].first;
+    for (const auto& entry : countries)
     {
-        result.error = error.empty() ? "No open public server right now" : error;
+        if ((int)chosen.size() >= kMaxCountries)
+            break;
+        if (!chosen.empty() && entry.first > bestDist + 2200.0 && (int)chosen.size() >= 3)
+            break;
+        chosen.push_back(entry);
+    }
+
+    std::mutex regLock;
+    std::vector<RegionEntry> regional;
+    std::atomic<int> regStatus{ 0 };
+    std::vector<std::thread> regThreads;
+    for (const auto& [distance, code] : chosen)
+    {
+        regThreads.emplace_back([placeId, distance, code, &budget, &regLock, &regional, &regStatus] {
+            json::Value v;
+            int status = 0;
+            std::wstring url = L"https://apis.rovalra.com/v1/servers/region?place_id=" + std::to_wstring(placeId) +
+                L"&country=" + sys::widen(code) + L"&limit=100";
+            if (!getJson(url, v, budget, &status) || !v.isObject())
+            {
+                if (status != 0)
+                    regStatus = status;
+                return;
+            }
+            std::vector<RegionEntry> batch;
+            for (const json::Value& s : v["servers"].items)
+            {
+                const std::string& id = s["server_id"].str();
+                if (id.empty())
+                    continue;
+                RegionEntry e;
+                e.id = id;
+                e.city = s["city"].str();
+                e.country = code;
+                e.ip = s["ip_address"].str();
+                e.dcId = (int64_t)number(s["datacenter_id"]);
+                e.fallbackDistance = distance;
+                batch.push_back(std::move(e));
+            }
+            std::lock_guard<std::mutex> guard(regLock);
+            for (auto& e : batch)
+                regional.push_back(std::move(e));
+        });
+    }
+    for (auto& t : regThreads)
+        t.join();
+
+    if (!liveDone.load() && !regional.empty())
+    {
+        int strong = 0;
+        {
+            std::lock_guard<std::mutex> guard(liveLock);
+            for (const RegionEntry& e : regional)
+            {
+                auto it = live.find(e.id);
+                if (it == live.end())
+                    continue;
+                double d = e.fallbackDistance;
+                auto dc = byId.find(e.dcId);
+                if (dc != byId.end())
+                    d = km(here.lat, here.lon, dc->second.lat, dc->second.lon);
+                if (strongMatch(it->second, d))
+                    ++strong;
+            }
+        }
+        if (strong >= 3)
+            stopLive = true;
+    }
+
+    if (liveThread.joinable())
+        liveThread.join();
+
+    if (live.empty())
+    {
+        result.error = liveError.empty() ? "No open public server right now" : liveError;
+        return result;
+    }
+
+    if (regional.empty())
+    {
+        if (regStatus.load() == 429)
+            result.error = "RoValra rate limited (429)";
+        else if (regStatus.load() == -1 || budget.over())
+            result.error = "Timed out checking nearby regions";
+        else
+            result.error = "No regional server data available";
         return result;
     }
 
     std::set<std::string> taken;
-    int bestPing = -1;
-    int asked = 0;
-    for (const auto& [distance, code] : countries)
+    std::vector<Candidate> candidates;
+    for (const RegionEntry& e : regional)
     {
-        int countryPing = pingFor(distance);
-        if (asked >= 3 || budget.over() || (bestPing >= 0 && countryPing > bestPing + 25))
-            break;
-        ++asked;
-
-        json::Value v;
-        std::wstring url = L"https://apis.rovalra.com/v1/servers/region?place_id=" + std::to_wstring(placeId) + L"&region=" + sys::widen(code);
-        if (!getJson(url, v, budget) || !v.isObject())
+        auto l = live.find(e.id);
+        if (l == live.end() || taken.count(e.id))
             continue;
-        for (const json::Value& s : v["servers"].items)
+        taken.insert(e.id);
+        Candidate c;
+        c.server.id = e.id;
+        c.server.country = e.country;
+        c.server.playing = l->second.playing;
+        c.server.maxPlayers = l->second.maxPlayers;
+        c.ip = e.ip;
+        c.robloxPing = l->second.ping;
+        c.fps = l->second.fps;
+        double d = e.fallbackDistance;
+        auto dc = byId.find(e.dcId);
+        if (dc != byId.end())
         {
-            const std::string& id = s["server_id"].str();
-            auto l = live.find(id);
-            if (l == live.end() || taken.count(id))
-                continue;
-            Server out;
-            out.id = id;
-            auto dc = byId.find((int64_t)number(s["datacenter_id"]));
-            double d = distance;
-            if (dc != byId.end())
-            {
-                d = km(here.lat, here.lon, dc->second.lat, dc->second.lon);
-                out.city = dc->second.city;
-            }
-            if (out.city.empty())
-                out.city = s["city"].str();
-            out.country = code;
-            out.ping = pingFor(d);
-            out.playing = l->second.playing;
-            out.maxPlayers = l->second.maxPlayers;
-            taken.insert(id);
-            result.list.push_back(out);
-            if (bestPing < 0 || out.ping < bestPing)
-                bestPing = out.ping;
+            d = km(here.lat, here.lon, dc->second.lat, dc->second.lon);
+            c.server.city = dc->second.city;
         }
+        if (c.server.city.empty())
+            c.server.city = e.city;
+        c.estPing = estPingFor(d);
+        c.server.ping = std::clamp((int)std::lround(c.estPing), 1, 999);
+        candidates.push_back(std::move(c));
     }
 
-    if (result.list.empty())
+    if (candidates.empty())
     {
-        result.error = "No open server near you was found";
+        result.error = budget.over() ? "Timed out matching nearby servers" : "No open server near you was found";
         return result;
     }
 
-    std::sort(result.list.begin(), result.list.end(), [](const Server& a, const Server& b) {
-        int ba = a.ping / 5, bb = b.ping / 5;
-        if (ba != bb)
-            return ba < bb;
-        bool fa = a.maxPlayers - a.playing >= 2, fb = b.maxPlayers - b.playing >= 2;
-        if (fa != fb)
-            return fa;
-        return a.playing > b.playing;
+    std::set<std::string> probeIps;
+    for (const Candidate& c : candidates)
+    {
+        if (!c.ip.empty())
+            probeIps.insert(c.ip);
+        if (probeIps.size() >= 4)
+            break;
+    }
+    if (!probeIps.empty() && budget.left() >= 400)
+    {
+        std::map<std::string, int> rtts;
+        std::mutex rttLock;
+        std::vector<std::thread> probeThreads;
+        DWORD probeBudget = std::min<DWORD>(budget.left() / 2, 250);
+        for (const std::string& ip : probeIps)
+        {
+            probeThreads.emplace_back([ip, probeBudget, &rtts, &rttLock] {
+                int ms = probeTcpRtt(ip, probeBudget);
+                if (ms > 0)
+                {
+                    std::lock_guard<std::mutex> guard(rttLock);
+                    rtts[ip] = ms;
+                }
+            });
+        }
+        for (auto& t : probeThreads)
+            t.join();
+        for (Candidate& c : candidates)
+        {
+            auto it = rtts.find(c.ip);
+            if (it != rtts.end())
+            {
+                c.estPing = (double)it->second;
+                c.server.ping = std::clamp(it->second, 1, 999);
+            }
+        }
+    }
+
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        return scoreCandidate(a) < scoreCandidate(b);
     });
-    if (result.list.size() > 5)
-        result.list.resize(5);
+
+    size_t keep = std::min<size_t>(candidates.size(), 5);
+    for (size_t i = 0; i < keep; ++i)
+        result.list.push_back(std::move(candidates[i].server));
     result.ok = true;
     return result;
 }

@@ -6,7 +6,7 @@
 
 namespace skins
 {
-    enum class Kind { Original, Theme, Embedded, Local };
+    enum class Kind { Original, Theme, Remote, Local };
     enum class Level { Success, Error, Warn, Info };
     enum class Art { Pending, Ready, Failed };
 
@@ -19,13 +19,6 @@ namespace skins
         bool model = false;
     };
 
-    struct HiddenPart
-    {
-        std::string id;
-        std::string verts;
-        float size[3] = { 1.f, 1.f, 1.f };
-    };
-
     struct Target
     {
         std::string id;
@@ -36,10 +29,6 @@ namespace skins
         bool ktx2 = false;
         int meshRes = 0;
         int textureRes = 0;
-        bool paint = false;
-        int baseMeshRes = 0;
-        int baseTextureRes = 0;
-        std::vector<HiddenPart> hidden;
     };
 
     struct Game
@@ -60,6 +49,9 @@ namespace skins
     std::string selected(size_t game, size_t target);
     void select(size_t game, size_t target, const std::string& key);
     int changedCount(size_t game);
+
+    bool isDownloaded(size_t game, size_t target, const std::string& key);
+    bool isDownloading(size_t game, size_t target, const std::string& key);
 
     void requestApply();
     void applyBeforeLaunch();

@@ -384,6 +384,80 @@ void launcher::launchWebsite(std::string launchString)
     std::thread(runLaunch, std::move(job)).detach();
 }
 
+void launcher::clearRobloxCache()
+{
+    std::thread([] {
+        int removed = 0;
+        uint64_t freed = roblox::clearLogsAndDumps(removed);
+        if (removed == 0)
+        {
+            log("No old Roblox logs or crash dumps to clear", LogLevel::Info);
+            return;
+        }
+        double mb = (double)freed / (1024.0 * 1024.0);
+        char buf[64];
+        if (mb >= 1.0)
+            snprintf(buf, sizeof(buf), "%.1f MB", mb);
+        else
+            snprintf(buf, sizeof(buf), "%.0f KB", (double)freed / 1024.0);
+        log("Cleared " + std::to_string(removed) + (removed == 1 ? " file (" : " files (") + buf + ") from Roblox logs/dumps", LogLevel::Success);
+    }).detach();
+}
+
+void launcher::reinstallRoblox()
+{
+    if (roblox::isRunning())
+    {
+        log("Close Roblox before reinstalling", LogLevel::Warn);
+        return;
+    }
+    Task expected = Task::Idle;
+    if (!currentTask.compare_exchange_strong(expected, Task::Checking))
+    {
+        log("Rave is busy, please wait", LogLevel::Info);
+        return;
+    }
+    std::thread([] {
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        currentProgress = 0.f;
+        log("Removing installed Roblox client...", LogLevel::Info);
+        roblox::removeAllVersions();
+        roblox::Latest latest;
+        std::string error;
+        if (!roblox::fetchLatest(latest, error))
+        {
+            failWithReport("Version check failed", error);
+            currentTask = Task::Idle;
+            CoUninitialize();
+            return;
+        }
+        storeLatest(latest.guid);
+        currentTask = Task::Installing;
+        log("Reinstalling Roblox " + latest.version, LogLevel::Warn);
+        if (!roblox::install(latest.guid, [](float f) { currentProgress = f; return true; }, error))
+        {
+            failWithReport("Roblox reinstall failed", error);
+            currentTask = Task::Idle;
+            CoUninitialize();
+            return;
+        }
+        roblox::removeOldVersions(latest.guid);
+        log("Roblox " + latest.version + " reinstalled", LogLevel::Success);
+        currentTask = Task::Idle;
+        CoUninitialize();
+    }).detach();
+}
+
+bool launcher::hideOnClose()
+{
+    if (settings::get().behavior != settings::StartBehavior::Hide)
+        return false;
+    if (!watching.load() || !roblox::isRunning())
+        return false;
+    hiddenByRave = true;
+    return true;
+}
+
 launcher::Task launcher::task()
 {
     return currentTask.load();
