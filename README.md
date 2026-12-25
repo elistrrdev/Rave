@@ -35,7 +35,6 @@ Requires Windows 10 or 11 (64-bit).
 - Website joins use the account you're signed in with on roblox.com, not the one you picked in Rave. The first time you click Play, your browser asks whether it may open Rave.
 - The best server is picked by a ping estimated from the distance to the server, not a measured one.
 - Everyone who can see your Discord status can see the game you're playing, or that you're in Rave.
-- Bug reports, ideas and help are on the [Discord server](https://discord.gg/8wnFXB8RpC).
 
 ## Source
 
